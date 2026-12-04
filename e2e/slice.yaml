@@ -1,0 +1,48 @@
+# G7b on the simulator: the whole slice at 10×, so the 30-minute row takes about 3 minutes. Run with
+# npm run e2e:slice against Metro started by npm run start:test (speed works only in test mode).
+#
+# Waits only on screens that last: each push's label holds for 18 s at this speed. Get seated's
+# count-in and the 150–300 ms notices are left to the Jest tests and the G7c screenshots.
+# At 10× push 1 starts 60 s after Start now, push 2 at 96 s, push 3 at 132 s, the end at 180 s.
+#
+# Maestro 2.12.1 counts each extendedWaitUntil's timeout from when the flow's first wait started,
+# not from its own start (a probe on 2026-12-03: a 20 s wait after a 2 s one failed 18 s in). So
+# each timeout below is a deadline from the first wait, with margin; it stays bounded if fixed.
+appId: com.dsh971.nor4x4
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: "http://.*8081.*"
+    optional: true
+- openLink: "nor4x4://session/slice?speed=10"
+- tapOn:
+    text: "Open"
+    optional: true
+- tapOn:
+    text: "Continue"
+    optional: true
+- tapOn:
+    text: "Close"
+    optional: true
+# A deep link skips the home screen's "Test mode" note. Outside test mode the route shows this error
+# instead of Get seated, so the run waits for either and fails on the error by name.
+- extendedWaitUntil:
+    visible: "Start now|speed works only in test mode.*"
+    timeout: 30000
+- assertNotVisible: "speed works only in test mode.*"
+- tapOn: "Start now"
+- extendedWaitUntil:
+    visible: "Push 1 of 3"
+    timeout: 120000
+- extendedWaitUntil:
+    visible: "Push 2 of 3"
+    timeout: 160000
+- extendedWaitUntil:
+    visible: "Push 3 of 3"
+    timeout: 200000
+- extendedWaitUntil:
+    visible: "Row complete"
+    timeout: 260000
+- assertVisible: "3 of 3 pushes"
+- takeScreenshot: slice-row-complete

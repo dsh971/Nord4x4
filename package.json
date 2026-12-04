@@ -11,7 +11,10 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "e2e:away": "e2e/run.sh away-from-app"
+    "e2e:away": "e2e/run.sh away-from-app",
+    "e2e:slice": "e2e/run.sh slice",
+    "e2e:pause": "e2e/run.sh pause",
+    "check:release": "e2e/check-release.sh"
   },
   "dependencies": {
     "@shopify/react-native-skia": "2.14.0",

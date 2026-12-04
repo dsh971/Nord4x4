@@ -1,0 +1,45 @@
+# G7b on the simulator: a long press anywhere opens the pause sheet and a plain tap doesn't. Run with
+# npm run e2e:pause. That holding End session ends the row stays in Jest, because Maestro can't set
+# how long a press lasts. It rows at 10×, which is silent: on the simulator, starting the sound engine
+# can deadlock CoreAudio and abort the app. Needs Metro started by npm run start:test.
+# Each timeout is a deadline from the flow's first wait, because Maestro 2.12.1 counts them that
+# way (see slice.yaml).
+appId: com.dsh971.nor4x4
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: "http://.*8081.*"
+    optional: true
+- openLink: "nor4x4://session/slice?speed=10"
+- tapOn:
+    text: "Open"
+    optional: true
+- tapOn:
+    text: "Continue"
+    optional: true
+- tapOn:
+    text: "Close"
+    optional: true
+- extendedWaitUntil:
+    visible: "Start now|speed works only in test mode.*"
+    timeout: 30000
+- assertNotVisible: "speed works only in test mode.*"
+- tapOn: "Start now"
+- extendedWaitUntil:
+    visible: "Hold anywhere to pause"
+    timeout: 45000
+- tapOn:
+    id: "rowing-overlay"
+- assertNotVisible: "Resume"
+- longPressOn:
+    id: "rowing-overlay"
+- extendedWaitUntil:
+    visible: "Resume"
+    timeout: 60000
+- assertVisible: "Paused · .*"
+- tapOn: "Resume"
+- extendedWaitUntil:
+    visible: "Hold anywhere to pause"
+    timeout: 75000
+- assertNotVisible: "Resume"

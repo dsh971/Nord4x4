@@ -464,6 +464,12 @@ Asked for after the G6 phone checks: automate what can be automated, so physical
   - Taps Start now, then waits only on screens that last: "Push 1 of 3", "Push 2 of 3", "Push 3 of 3", and the end card. Get seated, the count-in and the notices (150–300 ms at this speed) are left to the screenshots and the Jest tests. "Rest" isn't waited on, because it is both the gauge label and a notice.
   - A second flow checks that a long press opens the pause sheet and a tap doesn't. That a hold ends the row stays in Jest, because Maestro can't set how long a press lasts.
   - Taps match exact text or testIDs, so "Row the slice" can't hit "Row the slice · fake heart rate".
+  - **Status (2026-12-03): built.** `npm run e2e:slice` (about 4 min) and `npm run e2e:pause` (about 1 min) both pass against Metro started by `npm run start:test`. Changes from the plan above:
+    - the flows can't check the home screen's "Test mode" note, because the link skips it. They wait for Start now or the route's test-mode error, whichever shows first, and fail on the error by name. Run against plain Metro, the slice flow fails at that step;
+    - the pause flow rows at 10× too, because it's silent. On the simulator a row with sound on aborted the app: CoreAudio deadlocked when the sound engine started ("RPC timeout. Apparently deadlocked");
+    - Maestro 2.12.1 counts each `extendedWaitUntil` timeout from when the flow's first wait started, not from its own start. A probe showed this: a 20 s wait after a 2 s one failed 18 s in. So every timeout in both flows is a deadline from that first wait. This was the cause of the first three failed runs ("Push 2 of 3" failed 0.4 s after "Push 1 of 3"), not the fast clock: logging every tick showed the row at a steady 10× throughout;
+    - the release check is its own script, `e2e/check-release.sh` (`npm run check:release`, about 18 s), not part of `e2e/run.sh`, which is unchanged. It exports a release and a dev bundle and fails if the release one holds the fast clock's or the speed parser's text, or the dev one lacks it.
+  - **Checked:** the slice flow fails when the push label reads "Push 1/3"; the pause flow fails when a plain tap pauses; the release check fails when `slicePace.ts` imports the fast clock at the top level. Each mutation was restored after its run.
 - **G7c · Screenshots of fixed moments, compared with saved ones** (`e2e/screens.yaml`, `e2e/baselines/`).
   - **Capture mode:** `/dev/rowing?state=<name>` opens one named moment with no caption and no frame-rate readout, and the Live state is left out. Each state gets a stable name, so adding a state doesn't shift the others. An unknown name shows an error listing the valid names.
   - **Still pictures:** capture mode holds the scene and glow still through the app's own Reduce Motion path (`src/design/useReducedMotion.ts` gains an override that capture mode sets), because the simulator has no supported command for Reduce Motion. Real Reduce Motion stays a phone check.
@@ -480,7 +486,7 @@ Asked for after the G6 phone checks: automate what can be automated, so physical
   - turns off the dev warning pop-ups in test mode, so they can't land in a picture.
 - **Files:**
   - G7a: `src/domain/session/clock.ts` and its test, `app/session/slice.tsx`, `src/features/rowing/RowingScreen.tsx`, `src/features/rowing/useRowingSession.ts`, and a test of the slice on the fast clock.
-  - G7b: `e2e/slice.yaml`, `e2e/pause.yaml`, `e2e/run.sh`, `package.json`.
+  - G7b: `e2e/slice.yaml`, `e2e/pause.yaml`, `e2e/check-release.sh`, `package.json`.
   - G7c: `src/dev/rowingStates/RowingStatesScreen.tsx`, `app/dev/rowing.tsx`, `src/design/useReducedMotion.ts`, `e2e/screens.yaml`, `e2e/baselines/`, `.gitignore` (the run's output pictures).
 - **Verification:** `npx tsc --noEmit && npx jest && npm run lint`, then `npm run e2e` and `npm run e2e:screens` against a simulator build (`npx expo run:ios`). Proof that each check bites, run once and the result written here:
   - the walkthrough fails when the "Push 2 of 3" label is changed;

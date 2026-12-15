@@ -1,11 +1,19 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 /**
+ * Holds Reduce Motion on (or off) for everything inside it, whatever iOS says: the dev screenshots'
+ * capture mode sets it so the scene and glow hold still (G7c), since the simulator has no supported
+ * command for the setting.
+ */
+export const ReducedMotionOverride = createContext<boolean | null>(null);
+
+/**
  * Whether iOS Reduce Motion is on, kept current as the setting changes; null until it is known, so
- * an animation can wait rather than start and then stop (R25).
+ * an animation can wait rather than start and then stop (R25). A `ReducedMotionOverride` above wins.
  */
 export function useReducedMotion(): boolean | null {
+  const override = useContext(ReducedMotionOverride);
   const [isReduced, setIsReduced] = useState<boolean | null>(null);
   useEffect(() => {
     let hasChangeArrived = false;
@@ -26,5 +34,5 @@ export function useReducedMotion(): boolean | null {
       });
     return () => subscription.remove();
   }, []);
-  return isReduced;
+  return override ?? isReduced;
 }

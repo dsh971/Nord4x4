@@ -1,0 +1,15 @@
+# G7c: the still pictures e2e/screens.sh takes, and the one list of what a complete set holds. Each
+# line is a capture state id, the text sizes it is taken at, and text at the top of its screen that
+# every size and orientation shows, which the picture waits for (a Maestro regex). Each line makes one
+# picture per text size per orientation: here 7 × 2 at the default size and 7 × 2 at the largest.
+# The largest size covers the moments whose text scales: Get seated, a push, the ease-off, the rest
+# with "Ready oars", "Pickup coming" (the banner with the widest words), the cool-down and the pause
+# sheet.
+get-seated       default,largest  Get seated · starting in
+count-in         default          Get seated · starting in
+push-2           default,largest  Push 2 of 3
+rest-ready-oars  default,largest  Ready oars
+ease-off         default,largest  Push 2 of 3
+pickup-coming    largest          Pickup coming
+cool-down        default,largest  Cool-down
+paused           default,largest  Paused · .*

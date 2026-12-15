@@ -43,3 +43,6 @@ yarn-error.*
 /ios
 /android
 e2e/output/
+# e2e/screens.sh --update stages the new baselines here and keeps the old ones until the swap ends
+e2e/baselines.next/
+e2e/baselines.old/

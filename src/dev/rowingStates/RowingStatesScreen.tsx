@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { LogBox, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SLICE_PLAN } from '../../content/slicePlan';
 import { segmentTimings, type SessionPlan } from '../../domain/session/sessionPlan';
 import { Text } from '../../design/components/Text';
 import { colors, radius, space } from '../../design/tokens';
+import { ReducedMotionOverride } from '../../design/useReducedMotion';
 import { SIGNAL_BANNERS, WARNING_BANNERS, type Banner } from '../../features/rowing/banners';
 import {
   describeGauge,
@@ -110,63 +111,99 @@ function LiveRow({ fromMs }: { fromMs: number }) {
   return rowing(sessionMs);
 }
 
-const STATES: { name: string; render: () => ReactNode }[] = [
+type RowingState = {
+  /** Stable, so adding a state never renames another's screenshot (G7c). */
+  readonly id: string;
+  readonly name: string;
+  /** Moves on its own, so it can't be captured as a still. */
+  readonly isLive?: true;
+  readonly render: () => ReactNode;
+};
+
+const STATES: readonly RowingState[] = [
   {
+    id: 'live-into-push-2',
+    isLive: true,
     name: 'Live · rest, war horn, into push 2',
     render: () => <LiveRow fromMs={REST_10_S_BEFORE_PUSH_2 - 20 * SECOND} />,
   },
   {
+    id: 'live-into-pickup-1',
+    isLive: true,
     name: 'Live · warm-up, war horn, into pickup 1',
     render: () => <LiveRow fromMs={4 * MINUTE + 30 * SECOND} />,
   },
-  { name: 'Warm-up · next pickup 1', render: () => rowing(2 * MINUTE) },
-  { name: 'Warm-up · last stretch, next push 1', render: () => rowing(9 * MINUTE) },
-  { name: 'Push 2 · effort (board 3.6)', render: () => rowing(PUSH_2_AT_1_48_LEFT) },
+  { id: 'warm-up', name: 'Warm-up · next pickup 1', render: () => rowing(2 * MINUTE) },
   {
+    id: 'warm-up-last-stretch',
+    name: 'Warm-up · last stretch, next push 1',
+    render: () => rowing(9 * MINUTE),
+  },
+  { id: 'push-2', name: 'Push 2 · effort (board 3.6)', render: () => rowing(PUSH_2_AT_1_48_LEFT) },
+  {
+    id: 'push-2-heart',
     name: 'Push 2 · heart rate in zone (3.2)',
     render: () => rowing(PUSH_2_AT_1_48_LEFT, { heart: heart(159) }),
   },
   {
+    id: 'ease-off',
     name: 'Ease off (3.2b)',
     render: () => rowing(PUSH_2_AT_1_48_LEFT, { heart: heart(178, { isGlowing: true }) }),
   },
   {
+    id: 'rest-ready-oars',
     name: 'Rest · Ready oars (3.3)',
     render: () => rowing(REST_10_S_BEFORE_PUSH_2, { banner: WARNING_BANNERS.push }),
   },
   {
+    id: 'rest-heart',
     name: 'Rest · heart rate recovering',
     render: () => rowing(REST_10_S_BEFORE_PUSH_2, { heart: heart(131) }),
   },
   {
+    id: 'push-start',
     name: 'Push starts · Pull',
     render: () => rowing(16 * MINUTE + SECOND, { banner: SIGNAL_BANNERS.pushStart }),
   },
   {
+    id: 'pickup-coming',
     name: 'Warm-up · pickup coming',
     render: () => rowing(4 * MINUTE + 51 * SECOND, { banner: WARNING_BANNERS.pickup }),
   },
   {
+    id: 'pickup-1',
     name: 'Pickup 1',
     render: () => rowing(5 * MINUTE + SECOND, { banner: SIGNAL_BANNERS.pickupStart }),
   },
   {
+    id: 'pickup-1-heart',
     name: 'Pickup 1 · heart rate in zone',
     render: () => rowing(5 * MINUTE + 10 * SECOND, { heart: heart(160) }),
   },
   {
+    id: 'pickup-end',
     name: 'Pickup ends · back to easy',
     render: () => rowing(5 * MINUTE + 21 * SECOND, { banner: SIGNAL_BANNERS.pickupEnd }),
   },
   {
+    id: 'hold-effort',
     name: 'Hold this effort',
     render: () => rowing(17 * MINUTE + 30 * SECOND, { banner: SIGNAL_BANNERS.holdEffort }),
   },
-  { name: 'Cool-down · keep paddling (R61)', render: () => rowing(COOL_DOWN) },
-  { name: 'Row freely · 12:00 rowed', render: () => rowing(12 * MINUTE, { plan: ROW_FREELY }) },
-  { name: 'Get seated (3.1a)', render: () => getSeated(14 * SECOND) },
-  { name: 'Get seated · count-in', render: () => getSeated(2_400) },
-  { name: 'Paused (3.5)', render: paused },
+  { id: 'cool-down', name: 'Cool-down · keep paddling (R61)', render: () => rowing(COOL_DOWN) },
+  {
+    id: 'cool-down-heart',
+    name: 'Cool-down · heart rate coming down',
+    render: () => rowing(COOL_DOWN, { heart: heart(128) }),
+  },
+  {
+    id: 'row-freely',
+    name: 'Row freely · 12:00 rowed',
+    render: () => rowing(12 * MINUTE, { plan: ROW_FREELY }),
+  },
+  { id: 'get-seated', name: 'Get seated (3.1a)', render: () => getSeated(14 * SECOND) },
+  { id: 'count-in', name: 'Get seated · count-in', render: () => getSeated(2_400) },
+  { id: 'paused', name: 'Paused (3.5)', render: paused },
 ];
 
 /**
@@ -199,8 +236,40 @@ export function RowingStatesScreen() {
   );
 }
 
+/** The states capture mode can open by id: every one but the live loops. */
+export const CAPTURE_STATE_IDS: readonly string[] = STATES.filter((state) => !state.isLive).map(
+  (state) => state.id,
+);
+
+/**
+ * One rowing state by id, held still for a screenshot (G7c): no caption, no frame-rate readout, no
+ * dev warning toasts while it shows, and Reduce Motion held on so the oars and glow don't move. An
+ * unknown id shows the valid ones.
+ */
+export function RowingStateCapture({ stateId }: { stateId: string }) {
+  useEffect(() => {
+    // A dev warning toast landing in a screenshot would fail it for a reason no rower sees.
+    LogBox.ignoreAllLogs(true);
+    return () => LogBox.ignoreAllLogs(false);
+  }, []);
+  const state = STATES.find((candidate) => candidate.id === stateId && !candidate.isLive);
+  if (state === undefined) {
+    return (
+      <View style={styles.error}>
+        <Text>{`No rowing state "${stateId}". Use one of: ${CAPTURE_STATE_IDS.join(', ')}`}</Text>
+      </View>
+    );
+  }
+  return (
+    <ReducedMotionOverride.Provider value>
+      <View style={styles.screen}>{state.render()}</View>
+    </ReducedMotionOverride.Provider>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.wash },
+  error: { flex: 1, justifyContent: 'center', padding: space.lg, backgroundColor: colors.paper },
   // Top left, clear of the gauge in the top right.
   captionArea: { ...StyleSheet.absoluteFill, alignItems: 'flex-start' },
   caption: {

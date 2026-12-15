@@ -1,0 +1,22 @@
+# One G7c picture, run by the flows e2e/screens.sh writes from e2e/screens.txt: a fresh launch, the
+# state's capture link, then a screenshot once it shows SHOWS. The fresh launch keeps one state's
+# screen from leaking into the next picture.
+appId: com.dsh971.nor4x4
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: "http://.*8081.*"
+    optional: true
+# `__expo_disable_fab=1` hides the dev client's floating Tools button for this launch only (SDK 58
+# expo-dev-client launch param; the saved dev menu settings stay as they were), so it can't land in
+# a corner of the picture. The app receives the link without it.
+- openLink: "nor4x4://dev/rowing?state=${STATE}&__expo_disable_fab=1"
+# Five minutes from the pass's first wait, not this one's start: Maestro 2.12.1 counts every wait's
+# timeout that way (see slice.yaml), and a pass takes about a minute and a half.
+- extendedWaitUntil:
+    visible: "${SHOWS}|No rowing state.*"
+    timeout: 300000
+- assertNotVisible: "No rowing state.*"
+- waitForAnimationToEnd
+- takeScreenshot: ${PICTURE_SET}-${STATE}

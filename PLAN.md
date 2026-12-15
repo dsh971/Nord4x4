@@ -562,7 +562,7 @@ Raised after G6b″: the "Row still going" banner leaves the screen after a few 
   - How it starts, updates and ends. It would replace or sit beside the G6b″ notice, the R43 warnings, and a row that ends while away.
 - **Size:** a phone rebuild and more than 3 files, so it gets its own plan section and your approval before any code.
 
-### G6d · A new sound for "Rest" and "Back to easy" (approved and built 2026-11-20; phone check open)
+### G6d · A new sound for "Rest" and "Back to easy" (approved and built 2026-11-20; phone check passed)
 
 Raised in the G6 phone checks: you don't like the falling horn at the end of a pickup or a push. Today both ends play the push-end horn (the war horn sagging five semitones, 4.4 s), then the drum slows. You suggested a gong, or Freesound 213096, "Gong with flute" by SoundsExciting: CC0, 5.0 s, stereo 44.1 kHz WAV, needing a free Freesound login to download.
 
@@ -585,7 +585,9 @@ Raised in the G6 phone checks: you don't like the falling horn at the end of a p
 
 **Status (2026-11-20):** you picked clip 2, the flute gong cut to 2.5 s. Built: `assets/audio/end-gong.wav` from the build script (the candidates stayed in a scratchpad script, so only the winner is in the repo); `push-end-horn.wav` and its synthesis deleted; both end cues play the gong at gain 0.6, about as loud as the horn was. The recording swells rather than strikes, so the cut runs from its very start with a 4 ms fade-in and a 0.8 s fade-out (the sound tests caught a click when it was cut from a detected onset). Both new Jest tests fail with the horn wired back in. A four-model review (2026-11-20) found the drum-gap test missing, the onset workaround and a few stale doc lines; all fixed. Left as is: the gong starts about 20 ms after its cue, as the bell already does, which a swelling sound off the drum grid doesn't show. Open: the phone check.
 
-### G6e · A gap between the warning and the start (approved and built 2026-11-20; phone check open)
+- **Phone check:** passed in your earlier phone tests (confirmed 2026-12-15): the gong ends pickups and pushes as intended.
+
+### G6e · A gap between the warning and the start (approved and built 2026-11-20; phone check passed)
 
 Raised in the G6d phone check: "Pickup coming" runs straight into "Pickup", so the two banners almost overlap. "Ready oars" and "Pull" do the same. You chose (2026-11-20) to move the warning 3 s earlier and end it 3 s before the start, for pushes and pickups alike:
 
@@ -618,6 +620,8 @@ Raised in the G6d phone check: "Pickup coming" runs straight into "Pickup", so t
 **Verification:** `npx jest`, `npx tsc --noEmit`, `npm run lint`, `npm run e2e:away` (about 8 minutes), then a real row of the slice on the phone, watching 4:47 to 5:00 (the dev live loop draws no banners, so it can't show the gap).
 
 **Status (2026-11-20):** built. `WARNING_LEAD_MS` is 13 s and `WARNING_GAP_MS` 3 s. Twelve tests that assumed 10 s moved to 13 s; the new gap test (a push and a pickup) fails with no gap, and fourteen tests fail with the lead back at 10 s. Which work's banner is up is `warningBannerWorkAt` in the session machine, beside `calledWorkAt`; each work is checked on its own window, so a close pair can't hide the second warning. The half-second cross-check pairs the clock and oars; a whole-slice sweep checks the banner against fixed offsets at every push and pickup. Mutations (banner ignoring the gap, a 7 s gap, the old first-match lookup) each fail tests. Deferred: a spacing check in `validateSessionPlan`, for when storm or voyage plans could put work close together. `e2e/away-from-app.yaml` waits for "Pickup starts in 13 s" and checks the return at 25:13–25:00 and 23:13–23:00; it passed on 2026-11-20. Reviewed twice by four models; the banner clears 0.2 s before the horn's note ends, kept on purpose. Open: the phone check.
+
+- **Phone check:** passed in your earlier phone tests (confirmed 2026-12-15): the warning banner clears before "Pull" and "Pickup".
 
 ### H · Your coaching decisions, and the rehearsal's questions, in the coach packet (approved and done 2026-11-20; docs only)
 

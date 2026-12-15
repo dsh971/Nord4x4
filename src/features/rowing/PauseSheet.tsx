@@ -53,7 +53,7 @@ export function PauseSheet({
           </Text>
           <View style={styles.reading}>
             <Text variant="headline">{formatGaugeClock(gauge.clock)}</Text>
-            <Text variant="bodyLarge" color="textSecondary">
+            <Text variant="bodyLarge" color="textSecondary" style={styles.readingLabel}>
               {gauge.clock.kind === 'rowed'
                 ? 'rowed'
                 : `left in this ${isWorkSegment(gauge.segmentType) ? WORK_NOUNS[gauge.segmentType] : 'stretch'}`}
@@ -112,7 +112,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
   },
   sheetContent: { gap: space.xs, padding: space.lg },
-  reading: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
+  // At large text the label drops under the clock, and shrinks to wrap there rather than run past the
+  // sheet: a row child never shrinks below its one-line width by itself.
+  reading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.xs },
+  readingLabel: { flexShrink: 1 },
   end: {
     alignItems: 'center',
     paddingVertical: space.sm,

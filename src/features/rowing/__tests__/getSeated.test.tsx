@@ -1,12 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { typography } from '../../../design/typography';
+import { useFontScale } from '../../../design/useFontScale';
 import { useIsPortrait } from '../../../design/useIsPortrait';
 import { CATCH_FIGURE_LABEL, STOP_LINE } from '../copy';
 import { GetSeated } from '../GetSeated';
 
 jest.mock('../../../design/useIsPortrait', () => ({ useIsPortrait: jest.fn(() => true) }));
+jest.mock('../../../design/useFontScale', () => ({ useFontScale: jest.fn(() => 1) }));
 // Skia draws natively, so the tests stand in a labelled box for the figure.
 jest.mock('../CatchFigure', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -18,6 +20,12 @@ jest.mock('../CatchFigure', () => {
   };
 });
 const mockedIsPortrait = jest.mocked(useIsPortrait);
+const mockedFontScale = jest.mocked(useFontScale);
+
+// React Native's iOS text scales: xLarge, xxLarge, and the largest accessibility size.
+const EXTRA_LARGE = 1.118;
+const EXTRA_EXTRA_LARGE = 1.235;
+const LARGEST_ACCESSIBILITY = 3.571;
 
 async function renderGetSeated(remainingMs: number, isHardSession = true, onStartNow = jest.fn()) {
   await render(
@@ -94,4 +102,99 @@ describe('Get seated (R23, R61)', () => {
     await renderGetSeated(14_000);
     expect(screen.getByRole('image', { name: CATCH_FIGURE_LABEL })).toBeOnTheScreen();
   });
+});
+
+// The phase row's width: across a portrait screen less the 16 pt padding each side (an iPhone 16e, and
+// the narrowest phones, SE and mini), and beside the countdown in landscape on the 16e, read off its
+// default-size picture.
+const IPHONE_16E_PORTRAIT_ROW = 390 - 32;
+const NARROW_PHONE_PORTRAIT_ROW = 375 - 32;
+const IPHONE_16E_LANDSCAPE_ROW = 333;
+
+async function layOutPhases(width: number) {
+  await fireEvent(screen.getByTestId('stroke-phases'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width, height: 120 } },
+  });
+}
+
+describe('Get seated at large text sizes (G7c′)', () => {
+  afterEach(() => {
+    mockedFontScale.mockReturnValue(1);
+    mockedIsPortrait.mockReturnValue(true);
+  });
+
+  it('keeps the countdown, Start now and the stop line reachable in portrait by scrolling them with the stroke', async () => {
+    mockedFontScale.mockReturnValue(LARGEST_ACCESSIBILITY);
+    await renderGetSeated(14_000);
+
+    const scrolled = within(screen.getByTestId('get-seated-scroll'));
+    expect(scrolled.getByText('Get seated · starting in')).toBeOnTheScreen();
+    expect(scrolled.getByRole('button', { name: 'Start now' })).toBeOnTheScreen();
+    expect(scrolled.getByText(STOP_LINE)).toBeOnTheScreen();
+    expect(scrolled.getByText('Recovery')).toBeOnTheScreen();
+  });
+
+  it('scrolls the stroke column in landscape, so the stop line is never clipped', async () => {
+    mockedIsPortrait.mockReturnValue(false);
+    mockedFontScale.mockReturnValue(LARGEST_ACCESSIBILITY);
+    await renderGetSeated(14_000);
+
+    expect(within(screen.getByTestId('stroke-column')).getByText(STOP_LINE)).toBeOnTheScreen();
+  });
+
+  it('hides the phases until their row is measured, so four columns never flash at large sizes', async () => {
+    mockedFontScale.mockReturnValue(LARGEST_ACCESSIBILITY);
+    await renderGetSeated(14_000);
+    expect(screen.getByTestId('stroke-phases')).toHaveStyle({ opacity: 0 });
+
+    await layOutPhases(IPHONE_16E_PORTRAIT_ROW);
+    expect(screen.getByTestId('stroke-phases')).not.toHaveStyle({ opacity: 0 });
+  });
+
+  it('hides the phases again after a rotation until the new row is measured, so the old layout never flashes', async () => {
+    mockedFontScale.mockReturnValue(EXTRA_LARGE);
+    await renderGetSeated(14_000);
+    await layOutPhases(IPHONE_16E_PORTRAIT_ROW);
+    expect(screen.getByTestId('stroke-phases')).not.toHaveStyle({ opacity: 0 });
+
+    // A rerender, not a fresh render, so the screen keeps the state it measured in portrait.
+    mockedIsPortrait.mockReturnValue(false);
+    await screen.rerender(
+      <GetSeated
+        remainingMs={14_000}
+        summary="Three 3′ pushes · 10′ warm-up first"
+        isHardSession
+        onStartNow={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('stroke-phases')).toHaveStyle({ opacity: 0 });
+
+    await layOutPhases(IPHONE_16E_LANDSCAPE_ROW);
+    const phases = screen.getByTestId('stroke-phases');
+    expect(phases).not.toHaveStyle({ opacity: 0 });
+    expect(StyleSheet.flatten(phases.props.style).flexDirection ?? 'column').toBe('column');
+  });
+
+  it.each([
+    ['portrait', IPHONE_16E_PORTRAIT_ROW, 1, 'row'],
+    ['portrait', IPHONE_16E_PORTRAIT_ROW, EXTRA_LARGE, 'row'],
+    ['portrait', IPHONE_16E_PORTRAIT_ROW, EXTRA_EXTRA_LARGE, 'column'],
+    ['portrait', IPHONE_16E_PORTRAIT_ROW, LARGEST_ACCESSIBILITY, 'column'],
+    ['portrait', NARROW_PHONE_PORTRAIT_ROW, 1, 'row'],
+    ['portrait', NARROW_PHONE_PORTRAIT_ROW, EXTRA_LARGE, 'column'],
+    ['landscape', IPHONE_16E_LANDSCAPE_ROW, 1, 'row'],
+    ['landscape', IPHONE_16E_LANDSCAPE_ROW, EXTRA_LARGE, 'column'],
+  ])(
+    'in %s, on a %s pt phase row at %s× text, lays the four phases out in a %s',
+    async (orientation, rowWidth, fontScale, direction) => {
+      const isPortrait = orientation === 'portrait';
+      mockedIsPortrait.mockReturnValue(isPortrait);
+      mockedFontScale.mockReturnValue(fontScale);
+      await renderGetSeated(14_000);
+      await layOutPhases(rowWidth);
+
+      const phases = screen.getByTestId('stroke-phases');
+      expect(StyleSheet.flatten(phases.props.style).flexDirection ?? 'column').toBe(direction);
+    },
+  );
 });

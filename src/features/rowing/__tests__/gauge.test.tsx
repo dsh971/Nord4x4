@@ -4,8 +4,9 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { SLICE_PLAN } from '../../../content/slicePlan';
 import type { SessionPlan } from '../../../domain/session/sessionPlan';
 import type { Banner } from '../banners';
+import { BANNER_MAX_FONT_SCALE } from '../SignalBanner';
 import { describeGauge, progressBarsOf, type HeartInput } from '../gaugeModel';
-import { RowingOverlay } from '../RowingOverlay';
+import { LABEL_MAX_FONT_SCALE, RowingOverlay } from '../RowingOverlay';
 import { colors } from '../../../design/tokens';
 import { typography } from '../../../design/typography';
 import { useIsPortrait } from '../../../design/useIsPortrait';
@@ -17,8 +18,10 @@ import {
   MINUTE,
   PUSH_2_AT_1_48_LEFT,
   REST_10_S_BEFORE_PUSH_2,
+  HR_SLICE,
   ROW_FREELY,
 } from '../../../dev/rowingStates/sliceMoments';
+import { BAND_MAX_FONT_SCALE, GAUGE_MAX_FONT_SCALE } from '../CornerGauge';
 
 // Segment 7 of the slice: warm-up (0–4), push 1 (5), rest (6), push 2 (7).
 const PUSH_2_SEGMENT = 7;
@@ -67,9 +70,6 @@ describe('rowing gauge (U7)', () => {
     expect(within(rate).getByText('26–28', { includeHiddenElements: true })).toBeOnTheScreen();
     expect(screen.queryByText(/row with/)).toBeNull();
     expect(screen.queryByText('Next')).toBeNull();
-    for (const text of within(rate).getAllByText(/./, { includeHiddenElements: true })) {
-      expect(text.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.3);
-    }
   });
 
   it('shows "Ease off ▲" and the charcoal glow while HR is held above 95%', async () => {
@@ -124,15 +124,11 @@ describe('rowing gauge, boards 3.3 and R61', () => {
     expect(StyleSheet.flatten(digit?.props.style).color).toBe(colors.textPush);
   });
 
-  it('names the next pickup in the warm-up, read by VoiceOver as one line and capped in size', async () => {
+  it('names the next pickup in the warm-up, read by VoiceOver as one line', async () => {
     await renderOverlay(2 * MINUTE);
 
     expect(screen.getByText('pickup 1 · 0:20')).toBeOnTheScreen();
-    const next = screen.getByTestId('gauge-next');
-    expect(next).toHaveAccessibleName('Next: pickup 1, 20 seconds');
-    for (const text of within(next).getAllByText(/./, { includeHiddenElements: true })) {
-      expect(text.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.3);
-    }
+    expect(screen.getByTestId('gauge-next')).toHaveAccessibleName('Next: pickup 1, 20 seconds');
   });
 
   it('tells the rower to keep paddling in the cool-down: in the band in portrait, beside the panel in landscape', async () => {
@@ -177,6 +173,116 @@ describe('rowing overlay in landscape (board 3.2)', () => {
     expect(screen.getByTestId('gauge-time')).toHaveAccessibleName('12:00');
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
+});
+
+// The panel states with the most text: a push's effort guide, each zone chip with its target, and the
+// warm-up's "Next" footer.
+type PanelState = [string, number, { plan?: SessionPlan; heart?: HeartInput }];
+const PANEL_STATES: PanelState[] = [
+  ['a push', PUSH_2_AT_1_48_LEFT, {}],
+  ['in zone', PUSH_2_AT_1_48_LEFT, { plan: HR_SLICE, heart: heart(159) }],
+  ['ease off', PUSH_2_AT_1_48_LEFT, { plan: HR_SLICE, heart: heart(178, { isGlowing: true }) }],
+  ['recovering', REST_10_S_BEFORE_PUSH_2, { plan: HR_SLICE, heart: heart(131) }],
+  ['the warm-up', 2 * MINUTE, {}],
+];
+
+/** Each text the gauge panel draws, hidden ones included, so none can slip past a size check. */
+function panelTexts() {
+  return within(screen.getByTestId('corner-gauge')).getAllByText(/./, {
+    includeHiddenElements: true,
+  });
+}
+
+/** Whether a text's size has a real cap no larger than `limit`: on iOS, 0 or none means no limit. */
+function hasCapAtMost(text: ReturnType<typeof screen.getByText>, limit: number): boolean {
+  const multiplier: unknown = text.props.maxFontSizeMultiplier;
+  return typeof multiplier === 'number' && multiplier >= 1 && multiplier <= limit;
+}
+
+/** Whether a panel text stays within `limit`: capped there, or one of the digits that never scale. */
+function isCappedAt(text: ReturnType<typeof screen.getByText>, limit: number): boolean {
+  return text.props.allowFontScaling === false || hasCapAtMost(text, limit);
+}
+
+describe('gauge text at large sizes (G7c′)', () => {
+  afterEach(() => mockedIsPortrait.mockReturnValue(true));
+
+  it.each(PANEL_STATES)(
+    'caps every text in the landscape panel showing %s, so it stays inside its fixed corner',
+    async (_, sessionMs, options) => {
+      mockedIsPortrait.mockReturnValue(false);
+      await renderOverlay(sessionMs, options);
+      for (const text of panelTexts()) {
+        expect([text.props.children, isCappedAt(text, GAUGE_MAX_FONT_SCALE)]).toEqual([
+          text.props.children,
+          true,
+        ]);
+      }
+    },
+  );
+
+  it.each([
+    ['landscape', false],
+    ['portrait', true],
+  ])(
+    'caps the pause and session-left labels in %s, so they leave the strip on the screen',
+    async (_, isPortrait) => {
+      mockedIsPortrait.mockReturnValue(isPortrait);
+      await renderOverlay(PUSH_2_AT_1_48_LEFT);
+
+      for (const label of [
+        screen.getByRole('button', { name: 'Hold anywhere to pause' }),
+        screen.getByTestId('session-left'),
+      ]) {
+        expect([label.props.children, hasCapAtMost(label, LABEL_MAX_FONT_SCALE)]).toEqual([
+          label.props.children,
+          true,
+        ]);
+      }
+    },
+  );
+
+  it("caps the cool-down's note with the labels in landscape, where it shares their column", async () => {
+    mockedIsPortrait.mockReturnValue(false);
+    await renderOverlay(COOL_DOWN);
+
+    expect(hasCapAtMost(screen.getByTestId('side-note'), LABEL_MAX_FONT_SCALE)).toBe(true);
+  });
+
+  // The widest words, and the most lines, in both orientations.
+  it.each<[string, string, boolean]>([
+    ['landscape', 'Pickup coming', false],
+    ['landscape', 'Hold this effort', false],
+    ['portrait', 'Pickup coming', true],
+    ['portrait', 'Hold this effort', true],
+  ])(
+    'caps the banner in %s, so "%s" keeps its words whole above the labels',
+    async (_, bannerText, isPortrait) => {
+      mockedIsPortrait.mockReturnValue(isPortrait);
+      const banner: Banner = { text: bannerText, hasEdgePulse: false };
+      await renderOverlay(REST_10_S_BEFORE_PUSH_2, { banner });
+
+      const text = within(screen.getByRole('alert', { name: banner.text })).getByText(banner.text);
+      expect(hasCapAtMost(text, BANNER_MAX_FONT_SCALE)).toBe(true);
+    },
+  );
+
+  it.each<PanelState>([
+    ...PANEL_STATES,
+    ['the cool-down', COOL_DOWN, {}],
+    ['the cool-down with heart rate', COOL_DOWN, { plan: HR_SLICE, heart: heart(128) }],
+  ])(
+    'caps every text in the portrait band showing %s, so the labels and strip stay on the screen',
+    async (_, sessionMs, options) => {
+      await renderOverlay(sessionMs, options);
+      for (const text of panelTexts()) {
+        expect([text.props.children, isCappedAt(text, BAND_MAX_FONT_SCALE)]).toEqual([
+          text.props.children,
+          true,
+        ]);
+      }
+    },
+  );
 });
 
 describe('pausing (R32)', () => {

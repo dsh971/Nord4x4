@@ -34,6 +34,8 @@ const config: ExpoConfig = {
       'expo-notifications',
       { sounds: ['./assets/audio/war-horn.wav'], enableRemoteNotifications: false },
     ],
+    // The rower's data, on the phone only (KTD4, KTD20); default build options.
+    'expo-sqlite',
     // Embedded at build time; iOS names each font by its PostScript name (src/design/typography.ts).
     [
       'expo-font',

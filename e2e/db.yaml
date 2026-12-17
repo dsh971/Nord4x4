@@ -1,0 +1,21 @@
+# U8 on the simulator: /dev/db runs the database migrations on the real expo-sqlite, checks foreign
+# keys are on, then round-trips the profile, the checkpoint, a voyage, a row with 600 heart-rate
+# samples, the route position and the checkpoint's clearing, inside a transaction it rolls back.
+# Run with npm run e2e:db against Metro.
+# The timeout is a deadline from the flow's first wait, because Maestro 2.12.1 counts them that way
+# (see slice.yaml).
+appId: com.dsh971.nor4x4
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: 'http://.*8081.*'
+    optional: true
+- openLink: 'nor4x4://dev/db'
+- tapOn:
+    text: 'Open'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Database OK|The database check failed'
+    timeout: 120000
+- assertVisible: 'Database OK'

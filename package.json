@@ -15,10 +15,12 @@
     "e2e:slice": "e2e/run.sh slice",
     "e2e:pause": "e2e/run.sh pause",
     "check:release": "e2e/check-release.sh",
-    "e2e:screens": "e2e/screens.sh"
+    "e2e:screens": "e2e/screens.sh",
+    "e2e:db": "e2e/run.sh db"
   },
   "dependencies": {
     "@shopify/react-native-skia": "2.14.0",
+    "drizzle-orm": "0.45.4",
     "expo": "~58.0.23",
     "expo-constants": "~58.0.14",
     "expo-dev-client": "~58.0.18",
@@ -27,6 +29,7 @@
     "expo-linking": "~58.0.16",
     "expo-notifications": "~58.1.9",
     "expo-router": "~58.0.30",
+    "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -39,8 +42,12 @@
   },
   "devDependencies": {
     "@testing-library/react-native": "^14.1.0",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
+    "babel-plugin-inline-import": "^3.0.0",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "eslint-config-prettier": "^10.1.8",

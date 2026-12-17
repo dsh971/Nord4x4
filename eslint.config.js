@@ -12,6 +12,15 @@ module.exports = defineConfig([
     },
   },
   {
-    ignores: ['dist/*', 'docs/*', 'ios/*', 'android/*', '.expo/*', 'expo-env.d.ts'],
+    ignores: [
+      'dist/*',
+      'docs/*',
+      'ios/*',
+      'android/*',
+      '.expo/*',
+      'expo-env.d.ts',
+      // Written by drizzle-kit.
+      'src/services/db/migrations/*',
+    ],
   },
 ]);

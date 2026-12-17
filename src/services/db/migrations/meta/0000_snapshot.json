@@ -1,0 +1,516 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "d172d717-ebef-46cd-a3dc-d2ab85ffbdc0",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "checkpoint": {
+      "name": "checkpoint",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "voyage_id": {
+          "name": "voyage_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_index": {
+          "name": "session_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "casual_effort": {
+          "name": "casual_effort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "casual_length": {
+          "name": "casual_length",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "started_at_ms": {
+          "name": "started_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "checkpoint_json": {
+          "name": "checkpoint_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "checkpoint_voyage_id_voyages_id_fk": {
+          "name": "checkpoint_voyage_id_voyages_id_fk",
+          "tableFrom": "checkpoint",
+          "tableTo": "voyages",
+          "columnsFrom": ["voyage_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "checkpoint_single_row": {
+          "name": "checkpoint_single_row",
+          "value": "\"checkpoint\".\"id\" = 1"
+        },
+        "checkpoint_identity": {
+          "name": "checkpoint_identity",
+          "value": "(\"checkpoint\".\"kind\" = 'voyage'\n        and \"checkpoint\".\"session_index\" is not null and \"checkpoint\".\"session_index\" >= 0\n        and \"checkpoint\".\"casual_effort\" is null and \"checkpoint\".\"casual_length\" is null)\n      or (\"checkpoint\".\"kind\" = 'casual' and \"checkpoint\".\"session_index\" is null\n        and \"checkpoint\".\"casual_effort\" is not null and \"checkpoint\".\"casual_effort\" in ('easy', 'intermediate', 'hard')\n        and \"checkpoint\".\"casual_length\" is not null and \"checkpoint\".\"casual_length\" in (20, 30, 45, 60))\n      or (\"checkpoint\".\"kind\" = 'free' and \"checkpoint\".\"session_index\" is null\n        and \"checkpoint\".\"casual_effort\" is null and \"checkpoint\".\"casual_length\" is null)"
+        }
+      }
+    },
+    "heart_rate_samples": {
+      "name": "heart_rate_samples",
+      "columns": {
+        "row_id": {
+          "name": "row_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "at_ms": {
+          "name": "at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bpm": {
+          "name": "bpm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "heart_rate_samples_row": {
+          "name": "heart_rate_samples_row",
+          "columns": ["row_id", "at_ms"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "heart_rate_samples_row_id_rows_id_fk": {
+          "name": "heart_rate_samples_row_id_rows_id_fk",
+          "tableFrom": "heart_rate_samples",
+          "tableTo": "rows",
+          "columnsFrom": ["row_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "heart_rate_samples_reading": {
+          "name": "heart_rate_samples_reading",
+          "value": "\"heart_rate_samples\".\"at_ms\" >= 0 and \"heart_rate_samples\".\"bpm\" > 0"
+        }
+      }
+    },
+    "profile": {
+      "name": "profile",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "max_heart_rate_source": {
+          "name": "max_heart_rate_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "max_heart_rate_bpm": {
+          "name": "max_heart_rate_bpm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "age": {
+          "name": "age",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "takes_heart_rate_medication": {
+          "name": "takes_heart_rate_medication",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "warning_acknowledged_at_ms": {
+          "name": "warning_acknowledged_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "rowing_days": {
+          "name": "rowing_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "easy_row_length": {
+          "name": "easy_row_length",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_casual_effort": {
+          "name": "last_casual_effort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_casual_length": {
+          "name": "last_casual_length",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sound_sea": {
+          "name": "sound_sea",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sound_drum": {
+          "name": "sound_drum",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sound_crew": {
+          "name": "sound_crew",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sound_signals": {
+          "name": "sound_signals",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_stroke_demo_on": {
+          "name": "is_stroke_demo_on",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "get_seated_hold_ms": {
+          "name": "get_seated_hold_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "profile_single_row": {
+          "name": "profile_single_row",
+          "value": "\"profile\".\"id\" = 1"
+        },
+        "profile_path": {
+          "name": "profile_path",
+          "value": "\"profile\".\"path\" in ('fourByFour', 'casual')"
+        },
+        "profile_level": {
+          "name": "profile_level",
+          "value": "\"profile\".\"level\" in ('beginner', 'intermediate', 'expert')"
+        },
+        "profile_max_heart_rate": {
+          "name": "profile_max_heart_rate",
+          "value": "\"profile\".\"max_heart_rate_bpm\" > 0\n        and ((\"profile\".\"max_heart_rate_source\" = 'known' and \"profile\".\"age\" is null)\n          or (\"profile\".\"max_heart_rate_source\" = 'age' and \"profile\".\"age\" is not null and \"profile\".\"age\" > 0))"
+        },
+        "profile_medication": {
+          "name": "profile_medication",
+          "value": "\"profile\".\"takes_heart_rate_medication\" is null or \"profile\".\"takes_heart_rate_medication\" in (0, 1)"
+        },
+        "profile_rowing_days": {
+          "name": "profile_rowing_days",
+          "value": "\"profile\".\"rowing_days\" between 0 and 127"
+        },
+        "profile_easy_row_length": {
+          "name": "profile_easy_row_length",
+          "value": "\"profile\".\"easy_row_length\" in (20, 30, 45)"
+        },
+        "profile_last_casual_row": {
+          "name": "profile_last_casual_row",
+          "value": "(\"profile\".\"last_casual_effort\" is null and \"profile\".\"last_casual_length\" is null)\n        or (\"profile\".\"last_casual_effort\" is not null and \"profile\".\"last_casual_effort\" in ('easy', 'intermediate', 'hard')\n          and \"profile\".\"last_casual_length\" is not null\n          and \"profile\".\"last_casual_length\" in (20, 30, 45, 60))"
+        },
+        "profile_sound_mix": {
+          "name": "profile_sound_mix",
+          "value": "\"profile\".\"sound_sea\" between 0 and 1 and \"profile\".\"sound_drum\" between 0 and 1\n        and \"profile\".\"sound_crew\" between 0 and 1 and \"profile\".\"sound_signals\" between 0 and 1"
+        },
+        "profile_stroke_demo": {
+          "name": "profile_stroke_demo",
+          "value": "\"profile\".\"is_stroke_demo_on\" in (0, 1)"
+        },
+        "profile_get_seated_hold": {
+          "name": "profile_get_seated_hold",
+          "value": "\"profile\".\"get_seated_hold_ms\" >= 0"
+        }
+      }
+    },
+    "rows": {
+      "name": "rows",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "voyage_id": {
+          "name": "voyage_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_index": {
+          "name": "session_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "casual_effort": {
+          "name": "casual_effort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "casual_length": {
+          "name": "casual_length",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "started_at_ms": {
+          "name": "started_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "planned_ms": {
+          "name": "planned_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "rowed_ms": {
+          "name": "rowed_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enjoyment": {
+          "name": "enjoyment",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "distance_metres": {
+          "name": "distance_metres",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "rows_voyage_start": {
+          "name": "rows_voyage_start",
+          "columns": ["voyage_id", "started_at_ms"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "rows_voyage_id_voyages_id_fk": {
+          "name": "rows_voyage_id_voyages_id_fk",
+          "tableFrom": "rows",
+          "tableTo": "voyages",
+          "columnsFrom": ["voyage_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "rows_identity": {
+          "name": "rows_identity",
+          "value": "(\"rows\".\"kind\" = 'voyage'\n        and \"rows\".\"session_index\" is not null and \"rows\".\"session_index\" >= 0\n        and \"rows\".\"casual_effort\" is null and \"rows\".\"casual_length\" is null)\n      or (\"rows\".\"kind\" = 'casual' and \"rows\".\"session_index\" is null\n        and \"rows\".\"casual_effort\" is not null and \"rows\".\"casual_effort\" in ('easy', 'intermediate', 'hard')\n        and \"rows\".\"casual_length\" is not null and \"rows\".\"casual_length\" in (20, 30, 45, 60))\n      or (\"rows\".\"kind\" = 'free' and \"rows\".\"session_index\" is null\n        and \"rows\".\"casual_effort\" is null and \"rows\".\"casual_length\" is null)"
+        },
+        "rows_path": {
+          "name": "rows_path",
+          "value": "\"rows\".\"path\" in ('fourByFour', 'casual')"
+        },
+        "rows_outcome": {
+          "name": "rows_outcome",
+          "value": "\"rows\".\"outcome\" in ('completed', 'partlyRowed')"
+        },
+        "rows_enjoyment": {
+          "name": "rows_enjoyment",
+          "value": "\"rows\".\"enjoyment\" is null or \"rows\".\"enjoyment\" in (1, 2, 3, 4, 5)"
+        },
+        "rows_day": {
+          "name": "rows_day",
+          "value": "\"rows\".\"day\" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        },
+        "rows_lengths": {
+          "name": "rows_lengths",
+          "value": "\"rows\".\"rowed_ms\" >= 0 and (\"rows\".\"planned_ms\" is null or \"rows\".\"planned_ms\" > 0)\n        and (\"rows\".\"distance_metres\" is null or \"rows\".\"distance_metres\" >= 0)"
+        }
+      }
+    },
+    "voyages": {
+      "name": "voyages",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "started_at_ms": {
+          "name": "started_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

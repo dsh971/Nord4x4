@@ -1,12 +1,24 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { SLICE_PLAN } from '../src/content/slicePlan';
+import { SLICE_PATH } from '../src/dev/sliceRecording';
 import { isTestMode } from '../src/dev/testMode';
+import { LeftoverRowOffer } from '../src/features/resume/LeftoverRowOffer';
 
-/** Launch screen until the home route (U14) exists; shows test mode, and the dev links (the slice, spike, gallery, audio check, rowing overlays) in dev builds. */
+/**
+ * Launch screen until the home route (U14) exists: the offer of a row a killed app left (U8), test
+ * mode, and the dev links (the slice, spike, gallery, audio check, rowing overlays) in dev builds.
+ * Only the slice saves rows until U14, so a leftover row is the slice's.
+ */
 export default function Index() {
   return (
     <View style={styles.screen}>
+      <LeftoverRowOffer
+        path={SLICE_PATH}
+        plan={SLICE_PLAN}
+        onPickUp={() => router.push('/session/slice?resume=1')}
+      />
       <Text style={styles.title}>Nor4x4</Text>
       {__DEV__ && isTestMode ? <Text style={styles.note}>Test mode</Text> : null}
       {__DEV__ ? (

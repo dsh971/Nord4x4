@@ -1,8 +1,11 @@
 import type { HeartRateReading } from '../../domain/sensors/heartRateSource';
 import { INITIAL_EASE_OFF, observeHeartRate, type EaseOffState } from '../../domain/heart/easeOff';
+import type { HeartRateSample } from '../../domain/rows/rowRecord';
+import type { SessionCheckpoint } from '../../domain/session/checkpoint';
 import type { MonotonicClock } from '../../domain/session/clock';
 import {
   createSessionMachine,
+  restoreSessionMachine,
   warningBannerWorkAt,
   sessionClockMs,
   type PauseReason,
@@ -49,6 +52,9 @@ export type RowingView = {
   readonly summary: SessionSummary | null;
 };
 
+/** Where a row picked up after a kill starts: its checkpoint, and the wall-clock time it's picked up at. */
+export type RestoredStart = { readonly checkpoint: SessionCheckpoint; readonly wallNowMs: number };
+
 /** How long a signal's banner stays up, from its cue (R40: "about 3 s"). */
 const BANNER_MS = 3_000;
 /** A strap reports about once a second. */
@@ -82,14 +88,39 @@ export class RowingSession {
   private easeOff: EaseOffState = INITIAL_EASE_OFF;
   private heart: HeartInput | null = null;
   private lastHeartSampleMs = -Infinity;
+  private readonly samples: HeartRateSample[] = [];
 
+  /** A new row at Get seated, or with `restored`, a killed row picked up from its checkpoint. */
   constructor(
     private readonly plan: SessionPlan,
     clock: MonotonicClock,
     private readonly heartFeed: HeartFeed | null,
+    restored: RestoredStart | null = null,
   ) {
-    this.machine = createSessionMachine(plan, clock);
+    this.machine =
+      restored === null
+        ? createSessionMachine(plan, clock)
+        : restoreSessionMachine({ plan, clock, ...restored });
     this.timings = segmentTimings(plan);
+  }
+
+  /**
+   * The wall-clock time the row started, or null during Get seated. Read before any pause, as the
+   * recorder does, it holds even for a row that started and ended while the app was away.
+   */
+  startedAtWallMs(wallNowMs: number): number | null {
+    const sinceStartMs = this.machine.msSinceStart();
+    return sinceStartMs === null ? null : wallNowMs - sinceStartMs;
+  }
+
+  /** The state to save (KTD4), or null outside a row in progress. */
+  checkpoint(wallNowMs: number): SessionCheckpoint | null {
+    return this.machine.toCheckpoint(wallNowMs);
+  }
+
+  /** The strap's readings so far, by session time; those from before a kill aren't kept. */
+  heartSamples(): readonly HeartRateSample[] {
+    return this.samples;
   }
 
   /** Connects the audio engine once it has loaded, or clears it while the rower is away (R43); silent while null. */
@@ -195,6 +226,9 @@ export class RowingSession {
       pushIndex,
     });
     this.easeOff = result.state;
+    if (reading.type === 'sample') {
+      this.samples.push({ atMs: sessionMs, bpm: reading.bpm });
+    }
     if (result.shouldRingBells) {
       this.sound?.playEaseOff(sessionMs);
     }

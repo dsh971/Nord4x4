@@ -12,6 +12,72 @@ Goal: the M2 gate in `docs/plans/2026-10-29-001-feat-nor4x4-expo-rebuild-plan.md
 
 Each unit gets its own step here and your approval before its code. This section asks for approval of the order above and of M2a.
 
+### M2a′ · U8 part 2: checkpoints during a row, saved rows, and the resume offer (proposed 2026-12-16, approved 2026-12-17 with option A)
+
+U8's other half: "the session checkpoint is written every 10 s and cleared on completion. On launch, a leftover checkpoint offers to resume or saves the row as Partly rowed." M2a built the storage; nothing writes to it yet.
+
+**Decisions for you:**
+1. **Which row gets saved, with no voyage yet.** The only row today is the dev slice, and voyages begin at onboarding (U13). Every saved row needs a voyage.
+   - **A (recommended):** the slice saves into a dev voyage, started on its first save, as session 0 on the 4x4 path. It's throwaway data in dev builds only; U13 starts the rower's real voyage, which becomes the current one. The wiring is built for any row now, so U9 and U14 only hand it a different voyage and session.
+   - **B:** wait. Build U9 first and wire saving when U13 and U14 exist. Nothing would be checked on a real row until then.
+2. **Heart-rate samples after a kill.** Samples stay in memory and are saved with the row at its end, so a kill loses them; the checkpoint doesn't carry them. Nothing reads a strap until M3 (U21), so I'd revisit then, not grow the checkpoint every 10 s now.
+
+**What changes:**
+- **Saving during a row** (`src/features/rowing/useRowRecording.ts`, new, used by `useRowingSession`):
+  - Once Get seated ends, the row's wall-clock start is fixed; that time names the row (M2a's `rows_voyage_start`).
+  - A checkpoint is saved every 10 s while rowing or paused, through the machine's existing `toCheckpoint`, and at once when the app goes to the background, since that's when iOS kills it.
+  - When the row ends, completed or ended early from the pause sheet, the row is saved with its outcome, times and samples; `saveRow` clears its checkpoint in the same transaction. Enjoyment and distance stay empty until the session end screen (U20).
+  - A save that fails shows on the screen, as the sound error does now, and the row carries on.
+  - Only a real-time row records. The sped-up test pace (G7a) keeps time on a fake clock, which the wall-clock checkpoint can't follow.
+- **Heart samples** (`rowingSession.ts`): the readings it already takes once a second are also kept, by session time, for the saved row.
+- **Picking a row back up** (`rowingSession.ts`, `useRowingSession.ts`): the session can start from a checkpoint through the existing `restoreSessionMachine`. Time away counts as rowing unless the row was paused, as M1 decided. A row that would have ended while the app was closed ends at once on resume and shows the end card.
+- **Launch** (`app/_layout.tsx`, `app/index.tsx`, `src/features/resume/`):
+  - The root layout starts the migrations as the app opens but doesn't hold back the navigator, so deep links (the screenshot run) still work. Screens that read the database wait for them; a failed migration shows an error screen, not an empty app.
+  - The launch screen reads the checkpoint. If there is one, it offers: **Pick up the row** (opens the slice from the checkpoint) or **Save as Partly rowed** (saves the time rowed so far, then clears it).
+  - A checkpoint that can't be read is reported with a button to discard it, never dropped silently.
+  - **Open for U13 from M2a:** what launch does if the reference check fails after a migration. Here it shows the error screen.
+- **`app/session/slice.tsx`:** takes `?resume=1` to start from the saved checkpoint.
+
+**Tests:**
+- Recording, against the in-memory test database and a fake clock: no checkpoint during Get seated; one every 10 s while rowing and paused; one on going to the background; the finished row saved with its samples and its checkpoint gone; an early end saved as Partly rowed, which doesn't move the ship; the sped-up pace saves nothing; a failed save is reported.
+- Resume: a session restored from a checkpoint continues at the saved time plus the time away, emits no cue twice, and ends at once when the time away runs past the plan.
+- Launch: no offer without a checkpoint; the offer when there is one; Save as Partly rowed stores the time rowed and clears the checkpoint; Pick up opens the slice to resume; an unreadable checkpoint is shown with Discard; a failed migration shows the error screen.
+- **On the simulator** (`e2e/resume.yaml`, `npm run e2e:resume`): start the slice, Start now, row 15 s, kill the app, relaunch, see the offer, pick the row up, and check the clock is past 0:15. A second run takes Save as Partly rowed and checks the offer is gone.
+- **On your phone:** the same by hand, after `npm run ios:device`.
+
+**Files:**
+- New: `src/features/rowing/useRowRecording.ts`, `src/features/resume/` (the offer and its test), `e2e/resume.yaml`, and tests beside each.
+- Changed: `rowingSession.ts`, `useRowingSession.ts`, `RowingScreen.tsx`, `app/_layout.tsx`, `app/index.tsx`, `app/session/slice.tsx`, `package.json` (the e2e script), and their tests.
+
+**Verification:** `npx tsc --noEmit && npm run lint && npx jest`; `npm run e2e:resume`, `npm run e2e:db` and `npm run check:release` on the simulator; all 28 screenshots still match, since the rowing screens don't change; then the phone check.
+
+- **Status (2026-12-17): approved with option A; built and reviewed, uncommitted; the phone check is open.** Changes from the plan:
+  - The recorder is a class, `src/features/rowing/rowRecorder.ts`, driven from `useRowingSession`'s tick rather than its own hook: saving from an effect would set state there on a failed save, which the React lint rule refuses.
+  - `app/_layout.tsx` is unchanged. Each screen that reads the database (the launch screen's offer, the slice route) starts the migrations through the one shared handle, so nothing holds back the navigator.
+  - Rows are saved in whole milliseconds: the phone's monotonic clock counts fractions, which the first simulator run stored (`rowed_ms` 43348.56). The start time, time rowed and sample times are rounded where the recorder builds the row.
+  - New Jest tests beyond the plan: the slice route (real-time rows record, the sped-up pace doesn't, `?resume=1` picks up or says why it can't), and Pick up on the launch screen opening `/session/slice?resume=1`. The launch screen's own test stubs the offer, which needs the router.
+  - **Open for U14:** a new row started while a leftover checkpoint is waiting replaces that checkpoint, so the leftover row is lost unsaved. The launch screen shows the offer first, but a deep link to the slice skips it. Home (U14) should settle the offer before it starts a row.
+  - **Checked:** tsc and lint clean; Jest 369. Removing any of these fails a test: the sped-up pace's opt-out, the checkpoint on leaving the app, the checkpoint at a pause, the 10 s timer's reset, the unreadable-checkpoint report, the strap samples, the restore, the offer's re-read after an action, the rounding. `e2e/resume.yaml` passes on the simulator: a row killed at 0:20 is offered, picked up 23 s later at 0:43 (time away counted), then killed while paused and saved as Partly rowed; the database holds that row and no checkpoint. `npm run e2e:db` and `npm run check:release` pass; all 28 screenshots match. The flows ran with `maestro --device` on "Nor4x4 screens", since a second simulator is booted.
+- **Review (2026-12-17, four models): fixes applied.**
+  - **A failed save of the finished row is retried** (all four found it): the recorder counts the row as saved only once the write lands, and tries again a second later while the end card is up. Before, it tried once, and the leftover offer could then save a completed row as Partly rowed.
+  - **A failed checkpoint is retried after 1 s, not 10 s,** and a pause or resume counts as saved only once its write lands, so a kill while paused can't resume as rowing. Only a failed save holds the next one back.
+  - **"Saving the row failed" clears** once a later save lands.
+  - **A checkpoint the plan can't be picked up from is reported, not crashed on:** `readLeftover(db, plan)` checks it with `checkpointMisfit`, the same check `restoreSessionMachine` makes, and the slice's resume now reads through `readLeftover` too, so the two can't disagree.
+  - **A database error is kept apart from an unreadable checkpoint:** `readCheckpoint` throws `UnreadableCheckpointError` only for a stored value it can't read. Any other error shows "The app's data couldn't be read" with Try again, never Discard.
+  - **A double tap on Pick up opens the row once:** the button is turned off after the first press until the launch screen shows again.
+  - Errors on the offer read "Saving it failed: …" through one shared `describeError`. The offer takes the plan, not its length, and `SLICE_PLANNED_MS` is gone.
+  - **Checked after the fixes:** tsc and lint clean; Jest 376. Removing any of these fails a test: the retried final save, the retried pause save, the notice clearing, the plan check, the database-error split, the double-tap guard. On the simulator, `e2e/resume.yaml` passes again (offered at 0:20, picked up at 0:43, saved as Partly rowed with 43598 ms and no checkpoint left), and so do `e2e/db.yaml`, `npm run check:release` and all 28 screenshots. Two earlier runs crashed in the simulator's audio service (`AURemoteIO` RPC timeout, in `AudioContext.resume`), not in the app's code; the third run was clean.
+- **Second review (2026-12-17, four models): fixes applied.**
+  - **The save notice no longer clears on a tick that saved nothing** (all four found it; it blinked off 100 ms after each failure). The recorder's methods return `'saved'` or `'nothing'`, and the notice clears only on `'saved'`. The hook test now runs real ticks after a failure.
+  - **A row that started and ended while the app was away is saved** (Opus, Fable): the recorder dates the start from the session's own clock (`msSinceStart`), not from the first rowing tick it sees.
+  - **The end card says when the row isn't saved yet,** and its button reads "Leave without saving" until the save lands.
+  - **A checkpoint its plan can't pick up gets its own card,** "An unfinished row can't be picked up", with Save as Partly rowed and Discard, instead of being called unreadable.
+  - **A failed action's error stays on the "data couldn't be read" card.** The offer reads "rowed, as of its last save".
+  - **The recorder times its saves and retries on the monotonic clock,** so a wall clock set back can't stall them; the wall clock only dates what it saves.
+  - **Still a gap:** leaving the app during Get seated saves no checkpoint (the row has no state to save until it starts), so a kill while away there loses the row. Coming back without a kill now saves it.
+  - **Checked:** tsc and lint clean; Jest 381; removing the fix fails a test for the notice, the away-start, the clock set back, and the action error. `e2e/resume.yaml` passes (offered at 0:20 "as of its last save", saved as Partly rowed, no checkpoint left), `npm run check:release` passes, all 28 screenshots match.
+  - **Open, your call:** a row picked up long after a kill counts all the time away as rowed (the M1 rule), so it can save as completed and move the ship. The choices: say so on the card, cap the time away, or not offer Pick up past the planned length.
+
 ### M2a · U8 part 1: the database and its repositories (proposed 2026-12-15)
 
 What's stored on the phone (KTD4, KTD20, R64), behind repositories that take and return domain types only; nothing above `src/services/db/` sees SQL. Wiring the checkpoint into a live row and the resume offer on launch is M2a′, a separate step, since it touches the rowing screen.

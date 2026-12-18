@@ -8,10 +8,23 @@ import { MAX_SLICE_SPEED, planAtSpeed } from '../../../dev/slicePace';
 import { SpedUpClock } from '../../../dev/spedUpClock';
 import { ManualClock, systemClock } from '../../../domain/session/clock';
 import { AudioEngine } from '../../../services/audio/audioEngine';
+import type { Database } from '../../../services/db/database';
+import { readCheckpoint } from '../../../services/db/repositories/checkpointRepository';
+import { startVoyage } from '../../../services/db/repositories/voyageRepository';
+import { openTestDatabase } from '../../../services/db/testing/openTestDatabase';
+import { RETRY_AFTER_MS, type RowRecording } from '../rowRecorder';
 import { STALE_CUE_MS } from '../../../domain/session/sessionMachine';
 import { TICK_MS, useRowingSession } from '../useRowingSession';
 
 jest.mock('../../../services/audio/audioEngine', () => ({ AudioEngine: { load: jest.fn() } }));
+// expo-sqlite is native, so a recorded row saves to better-sqlite3 with the same migrations.
+let mockDatabase: Database | null = null;
+jest.mock('../../../services/db/client', () => ({
+  getDatabase: () => {
+    if (mockDatabase === null) throw new Error("The database isn't ready");
+    return mockDatabase;
+  },
+}));
 jest.mock('expo-notifications', () => ({
   SchedulableTriggerInputTypes: { DATE: 'date' },
   setNotificationHandler: jest.fn(),
@@ -83,10 +96,16 @@ async function finishLoading() {
   await settle();
 }
 
-/** A row opened at Get seated, with its first engine loaded; `isStarted` taps Start now. */
-async function openRow({ isStarted = true } = {}) {
+/**
+ * A row opened at Get seated, with its first engine loaded; `isStarted` taps Start now, and
+ * `recording` saves it.
+ */
+async function openRow({
+  isStarted = true,
+  recording = null,
+}: { isStarted?: boolean; recording?: RowRecording | null } = {}) {
   const hook = await renderHook(() =>
-    useRowingSession(SLICE_PLAN, null, { clock: systemClock, isSoundOn: true }),
+    useRowingSession(SLICE_PLAN, null, { clock: systemClock, isSoundOn: true }, recording),
   );
   await finishLoading();
   if (isStarted) {
@@ -95,6 +114,13 @@ async function openRow({ isStarted = true } = {}) {
     });
   }
   return hook;
+}
+
+/** Lets a few of the screen's 100 ms ticks run, on the real timer. */
+async function ticks() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+  });
 }
 
 async function switchApp(state: AppStateStatus) {
@@ -207,6 +233,75 @@ describe('useRowingSession away from the app (R43)', () => {
     });
     await finishLoading();
     expect(engines[1]?.start).toHaveBeenCalled();
+  });
+});
+
+describe('useRowingSession saving the row (U8)', () => {
+  const recording: RowRecording = {
+    kind: 'new',
+    row: { kind: 'voyage', sessionIndex: 0 },
+    path: 'fourByFour',
+    voyageIdFor: (db) => startVoyage(db, WALL_MS),
+  };
+
+  afterEach(() => {
+    mockDatabase = null;
+  });
+
+  it('saves a checkpoint as the rower leaves the app, where iOS may end it', async () => {
+    const db = (await openTestDatabase()).db;
+    mockDatabase = db;
+    await openRow({ recording });
+    expect(readCheckpoint(db)?.checkpoint.sessionMs).toBe(0);
+
+    nowMs = 4 * SECOND;
+    await switchApp('background');
+    expect(readCheckpoint(db)?.checkpoint.sessionMs).toBe(4 * SECOND);
+  });
+
+  it('shows a failed save on the screen while the row carries on', async () => {
+    const { result } = await openRow({ recording });
+    expect(result.current.saveError).toBe("Saving the row failed: The database isn't ready");
+    expect(result.current.view.phase).toBe('rowing');
+    expect(result.current.soundError).toBeNull();
+  });
+
+  it('keeps the notice up through ticks that save nothing, and clears it once a save lands', async () => {
+    const { result } = await openRow({ recording });
+    expect(result.current.saveError).not.toBeNull();
+    await ticks();
+    expect(result.current.saveError).not.toBeNull();
+
+    const db = (await openTestDatabase()).db;
+    mockDatabase = db;
+    await ticks();
+    expect(result.current.saveError).not.toBeNull();
+    nowMs += RETRY_AFTER_MS;
+    await ticks();
+    expect(readCheckpoint(db)).not.toBeNull();
+    expect(result.current.saveError).toBeNull();
+  });
+
+  it('says the ended row is unsaved until its save lands', async () => {
+    const db = (await openTestDatabase()).db;
+    mockDatabase = db;
+    const { result } = await openRow({ recording });
+    await act(async () => {
+      result.current.pause();
+    });
+    mockDatabase = null;
+    await act(async () => {
+      result.current.endSession();
+    });
+    await ticks();
+    expect(result.current.view.summary).not.toBeNull();
+    expect(result.current.isRowUnsaved).toBe(true);
+
+    mockDatabase = db;
+    nowMs += RETRY_AFTER_MS;
+    await ticks();
+    expect(result.current.isRowUnsaved).toBe(false);
+    expect(result.current.saveError).toBeNull();
   });
 });
 

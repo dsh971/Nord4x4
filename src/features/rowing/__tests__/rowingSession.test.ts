@@ -5,7 +5,7 @@ import { rowFreelyPlan } from '../../../domain/session/__tests__/fixtures';
 import { ManualClock } from '../../../domain/session/clock';
 import { segmentTimings } from '../../../domain/session/sessionPlan';
 import type { SessionView } from '../../../services/audio/audioEngine';
-import { WARNING_BANNERS } from '../banners';
+import { SIGNAL_BANNERS, WARNING_BANNERS } from '../banners';
 import { RowingSession, type RowingView, type SessionSoundCues } from '../rowingSession';
 
 class RecordingSound implements SessionSoundCues {
@@ -218,5 +218,58 @@ describe('RowingSession', () => {
     const ended = session.tick();
     expect(ended.phase).toBe('partlyRowed');
     expect(ended.summary?.outcome).toBe('partlyRowed');
+  });
+
+  it('picks a killed row up from its checkpoint, counting the time away as rowing (U8)', () => {
+    const clock = new ManualClock(50 * MINUTE);
+    const session = new RowingSession(SLICE_PLAN, clock, null, {
+      checkpoint: {
+        version: 1,
+        phase: 'rowing',
+        sessionMs: 4 * MINUTE,
+        emittedThroughMs: 4 * MINUTE,
+        savedAtWallMs: 1_000_000,
+      },
+      wallNowMs: 1_000_000 + 30 * SECOND,
+    });
+    const sound = new RecordingSound();
+    session.setSound(sound);
+
+    expect(session.tick()).toMatchObject({ phase: 'rowing', sessionMs: 4 * MINUTE + 30 * SECOND });
+    const views = rowTo(session, clock, 0, 2 * MINUTE);
+    // Pickup 1's warning and start, which the checkpoint hadn't reached, still come.
+    const banners = views.map((view) => view.banner?.text);
+    expect(banners).toContain(WARNING_BANNERS.pickup.text);
+    expect(banners).toContain(SIGNAL_BANNERS.pickupStart?.text);
+    expect(session.checkpoint(2_000_000)).toMatchObject({
+      phase: 'rowing',
+      savedAtWallMs: 2_000_000,
+    });
+  });
+
+  it('ends a picked-up row at once when the time away ran past its end', () => {
+    const session = new RowingSession(SLICE_PLAN, new ManualClock(), null, {
+      checkpoint: {
+        version: 1,
+        phase: 'rowing',
+        sessionMs: 29 * MINUTE,
+        emittedThroughMs: 29 * MINUTE,
+        savedAtWallMs: 0,
+      },
+      wallNowMs: 10 * MINUTE,
+    });
+
+    expect(session.tick().summary).toMatchObject({ outcome: 'completed', rowedMs: 30 * MINUTE });
+  });
+
+  it('keeps each strap reading by session time, for the saved row', () => {
+    const { clock, session } = startedSession(HR_SLICE, true);
+    rowTo(session, clock, 0, 10 * SECOND);
+    const samples = session.heartSamples();
+    expect(samples.length).toBeGreaterThanOrEqual(9);
+    expect(samples.map((sample) => sample.atMs)).toEqual(
+      [...samples.map((sample) => sample.atMs)].sort((a, b) => a - b),
+    );
+    expect(samples.every((sample) => sample.bpm > 0)).toBe(true);
   });
 });

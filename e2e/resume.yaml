@@ -1,0 +1,80 @@
+# M2a′ (U8) on the simulator: a real-time row of the slice, killed after about 15 s, is offered on
+# relaunch and picked up where its last checkpoint left it; killed again while paused, it's saved as
+# Partly rowed and the offer goes. Run with npm run e2e:resume against Metro (about 2 min).
+# Timeouts are deadlines from the flow's first wait, because Maestro 2.12.1 counts them that way
+# (see slice.yaml).
+appId: com.dsh971.nor4x4
+---
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: 'http://.*8081.*'
+    optional: true
+- openLink: 'nor4x4://session/slice'
+- tapOn:
+    text: 'Open'
+    optional: true
+- tapOn:
+    text: 'Continue'
+    optional: true
+- tapOn:
+    text: 'Close'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Start now'
+    timeout: 30000
+- tapOn: 'Start now'
+- extendedWaitUntil:
+    visible: 'Hold anywhere to pause'
+    timeout: 45000
+# Maestro has no sleep: wait on text that never shows, to about 20 s after the first wait, so the
+# row runs about 15 s.
+- extendedWaitUntil:
+    visible: 'This text never shows'
+    timeout: 20000
+    optional: true
+
+# Killed without warning, as iOS ends an app: the checkpoints every 10 s are all that's left.
+- stopApp
+- launchApp:
+    stopApp: false
+- tapOn:
+    text: 'http://.*8081.*'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Unfinished row'
+    timeout: 90000
+# At least one 10 s checkpoint past the start.
+- assertVisible: '(0:[1-5]\d|[1-4]:\d\d) rowed, as of its last save\.'
+- takeScreenshot: resume-1-offer
+- tapOn: 'Pick up the row'
+- extendedWaitUntil:
+    visible: 'Hold anywhere to pause'
+    timeout: 100000
+- assertNotVisible: 'Start now'
+- longPressOn:
+    id: 'rowing-overlay'
+- extendedWaitUntil:
+    visible: 'Resume'
+    timeout: 110000
+# The warm-up is 5:00: a fresh row would show 4:50 or more left; a picked-up one shows less, since
+# its checkpoint and the time the app was closed both count as rowed.
+- assertVisible: '[0-3]:\d\d|4:[0-4]\d'
+- takeScreenshot: resume-2-picked-up
+
+# Killed while paused: the pause saved a checkpoint, which is saved as Partly rowed this time.
+- stopApp
+- launchApp:
+    stopApp: false
+- tapOn:
+    text: 'http://.*8081.*'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Unfinished row'
+    timeout: 140000
+- tapOn: 'Save as Partly rowed'
+- extendedWaitUntil:
+    notVisible: 'Unfinished row'
+    timeout: 150000
+- assertVisible: 'Nor4x4'
+- takeScreenshot: resume-3-saved

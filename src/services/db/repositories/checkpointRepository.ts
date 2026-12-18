@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 
+import { describeError } from '../../../domain/errors/describeError';
 import type { RowCheckpoint, SavedCheckpoint } from '../../../domain/rows/rowRecord';
 import { parseCheckpoint } from '../../../domain/session/checkpoint';
 import type { Database } from '../database';
@@ -7,6 +8,11 @@ import { checkpoint } from '../schema';
 import { readIdentity, toIdentityColumns } from './rowIdentity';
 
 const CHECKPOINT_ID = 1;
+
+/** A stored checkpoint that can't be read back; any other error is the database's own. */
+export class UnreadableCheckpointError extends Error {
+  override name = 'UnreadableCheckpointError';
+}
 
 /** Saves the unfinished row's checkpoint, replacing the last one (KTD4: every 10 s). */
 export function saveCheckpoint(db: Database, voyageId: number, saved: RowCheckpoint): void {
@@ -29,12 +35,16 @@ export function saveCheckpoint(db: Database, voyageId: number, saved: RowCheckpo
 export function readCheckpoint(db: Database): SavedCheckpoint | null {
   const stored = db.select().from(checkpoint).where(eq(checkpoint.id, CHECKPOINT_ID)).get();
   if (stored === undefined) return null;
-  return {
-    voyageId: stored.voyageId,
-    row: readIdentity(stored, 'the checkpoint'),
-    startedAtMs: stored.startedAtMs,
-    checkpoint: parseCheckpoint(parseJson(stored.checkpointJson)),
-  };
+  try {
+    return {
+      voyageId: stored.voyageId,
+      row: readIdentity(stored, 'the checkpoint'),
+      startedAtMs: stored.startedAtMs,
+      checkpoint: parseCheckpoint(parseJson(stored.checkpointJson)),
+    };
+  } catch (error) {
+    throw new UnreadableCheckpointError(describeError(error));
+  }
 }
 
 /** Clears the checkpoint, when its row is abandoned rather than saved. */

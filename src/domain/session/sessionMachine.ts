@@ -149,6 +149,14 @@ export function createSessionMachine(plan: SessionPlan, clock: MonotonicClock): 
   });
 }
 
+/** Why `plan` can't be picked up from `checkpoint`, or null if it can: its time lies outside the plan. */
+export function checkpointMisfit(plan: SessionPlan, checkpoint: SessionCheckpoint): string | null {
+  const lengthMs = plannedLengthMs(plan);
+  return checkpoint.sessionMs < 0 || (lengthMs !== null && checkpoint.sessionMs > lengthMs)
+    ? `Checkpoint at ${checkpoint.sessionMs} ms lies outside the plan's ${lengthMs} ms`
+    : null;
+}
+
 /**
  * Picks a session up from a checkpoint in a new process. Time the app was gone counts as rowing
  * unless the row was paused: in Silent mode the rower keeps rowing while iOS may end the app.
@@ -160,12 +168,8 @@ export function restoreSessionMachine(options: {
   wallNowMs: number;
 }): SessionMachine {
   const { plan, clock, checkpoint, wallNowMs } = options;
-  const lengthMs = plannedLengthMs(plan);
-  if (checkpoint.sessionMs < 0 || (lengthMs !== null && checkpoint.sessionMs > lengthMs)) {
-    throw new Error(
-      `Checkpoint at ${checkpoint.sessionMs} ms lies outside the plan's ${lengthMs} ms`,
-    );
-  }
+  const misfit = checkpointMisfit(plan, checkpoint);
+  if (misfit !== null) throw new Error(misfit);
   // A wall clock set backwards would rewind the row; treat it as no time away instead.
   const awayMs = Math.max(0, wallNowMs - checkpoint.savedAtWallMs);
   const sessionMs =
@@ -318,6 +322,11 @@ export class SessionMachine {
       segmentRemainingMs:
         timing && timing.endMs !== null ? Math.max(0, timing.endMs - rowedMs) : null,
     };
+  }
+
+  /** Monotonic time since session time was 0, pauses included; null during Get seated. */
+  msSinceStart(): number | null {
+    return this.phase === 'getSeated' ? null : this.clock.nowMs() - this.anchorMs;
   }
 
   /** The state to save every 10 s (KTD4), or null when there is no row in progress to resume. */

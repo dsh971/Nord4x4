@@ -14,35 +14,41 @@ import { InkScene } from './InkScene';
 import { PauseSheet } from './PauseSheet';
 import { RowingOverlay } from './RowingOverlay';
 import type { HeartFeed } from './rowingSession';
+import type { RowRecording } from './rowRecorder';
 import { useRowingSession, type RowingPace } from './useRowingSession';
 
 /**
  * One row, start to finish (U7): Get seated with its count-in, then the painted scene under the
  * gauge, banners and strip, long-press pause, and a plain end card until landfall arrives (U20). The
- * screen stays awake while it is open (R34).
+ * screen stays awake while it is open (R34). With a `recording`, the row is saved as it goes (U8).
  */
 export function RowingScreen({
   plan,
   heartFeed,
   pace,
+  recording = null,
   onDone,
 }: {
   plan: SessionPlan;
   heartFeed: HeartFeed | null;
   pace: RowingPace;
+  recording?: RowRecording | null;
   onDone: () => void;
 }) {
   useKeepAwake();
-  const { view, soundError, startNow, pause, resume, endSession } = useRowingSession(
-    plan,
-    heartFeed,
-    pace,
-  );
+  const { view, soundError, saveError, isRowUnsaved, startNow, pause, resume, endSession } =
+    useRowingSession(plan, heartFeed, pace, recording);
   const timings = useMemo(() => segmentTimings(plan), [plan]);
   const bars = useMemo(() => progressBarsOf(plan), [plan]);
 
+  const notices = <Notices messages={[soundError, saveError]} />;
   if (view.summary !== null) {
-    return <SessionEnded summary={view.summary} onDone={onDone} />;
+    return (
+      <View style={styles.screen}>
+        <SessionEnded summary={view.summary} isUnsaved={isRowUnsaved} onDone={onDone} />
+        {notices}
+      </View>
+    );
   }
   return (
     <View style={styles.screen}>
@@ -73,19 +79,39 @@ export function RowingScreen({
           ) : null}
         </>
       )}
-      {soundError ? (
-        <SafeAreaView style={styles.notice} pointerEvents="none">
-          <Text variant="caption" color="textPush" style={styles.noticeText}>
-            {soundError}
-          </Text>
-        </SafeAreaView>
-      ) : null}
+      {notices}
     </View>
   );
 }
 
-/** The row's end, before landfall exists (U20): how it ended, time rowed, and pushes done. */
-function SessionEnded({ summary, onDone }: { summary: SessionSummary; onDone: () => void }) {
+/** Sound or saving problems, across the top: the row carries on without them (R40). */
+function Notices({ messages }: { messages: readonly (string | null)[] }) {
+  const shown = messages.filter((message) => message !== null);
+  if (shown.length === 0) return null;
+  return (
+    <SafeAreaView style={styles.notice} pointerEvents="none">
+      {shown.map((message) => (
+        <Text key={message} variant="caption" color="textPush" style={styles.noticeText}>
+          {message}
+        </Text>
+      ))}
+    </SafeAreaView>
+  );
+}
+
+/**
+ * The row's end, before landfall exists (U20): how it ended, time rowed, and pushes done. While the
+ * row isn't saved, it says so, and Done is named for what leaving does.
+ */
+function SessionEnded({
+  summary,
+  isUnsaved,
+  onDone,
+}: {
+  summary: SessionSummary;
+  isUnsaved: boolean;
+  onDone: () => void;
+}) {
   const isComplete = summary.outcome === 'completed';
   return (
     <SafeAreaView style={styles.ended}>
@@ -97,8 +123,17 @@ function SessionEnded({ summary, onDone }: { summary: SessionSummary; onDone: ()
         {summary.pushesCompleted} of {summary.pushesPlanned} pushes
         {isComplete ? '' : ' · the ship stays put'}
       </Text>
+      {isUnsaved ? (
+        <Text variant="body" color="textPush" style={styles.unsaved}>
+          {"This row isn't saved yet. The app keeps trying while this screen is open."}
+        </Text>
+      ) : null}
       <View style={styles.done}>
-        <Button label="Done" onPress={onDone} />
+        {isUnsaved ? (
+          <Button label="Leave without saving" variant="secondary" onPress={onDone} />
+        ) : (
+          <Button label="Done" onPress={onDone} />
+        )}
       </View>
     </SafeAreaView>
   );
@@ -116,4 +151,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paper,
   },
   done: { marginTop: space.md, minWidth: 200 },
+  unsaved: { marginHorizontal: space.lg, textAlign: 'center' },
 });

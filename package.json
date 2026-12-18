@@ -16,7 +16,8 @@
     "e2e:pause": "e2e/run.sh pause",
     "check:release": "e2e/check-release.sh",
     "e2e:screens": "e2e/screens.sh",
-    "e2e:db": "e2e/run.sh db"
+    "e2e:db": "e2e/run.sh db",
+    "e2e:resume": "e2e/run.sh resume"
   },
   "dependencies": {
     "@shopify/react-native-skia": "2.14.0",

@@ -44,6 +44,17 @@ describe('launch screen', () => {
     expect(screen.getByText('Test mode')).toBeOnTheScreen();
   });
 
+  it("offers no unfinished row in a release build, which can't open the slice", async () => {
+    // Jest's __DEV__ is a plain global, so the screen reads a release build's value at render time.
+    Reflect.set(globalThis, '__DEV__', false);
+    try {
+      await render(<LaunchScreen />);
+      expect(screen.queryByText('Pick up the row')).not.toBeOnTheScreen();
+    } finally {
+      Reflect.set(globalThis, '__DEV__', true);
+    }
+  });
+
   it('opens the slice to resume when the unfinished row is picked up (U8)', async () => {
     const push = jest.spyOn(router, 'push').mockImplementation(() => undefined);
     await render(<LaunchScreen />);

@@ -7,18 +7,20 @@ import { isTestMode } from '../src/dev/testMode';
 import { LeftoverRowOffer } from '../src/features/resume/LeftoverRowOffer';
 
 /**
- * Launch screen until the home route (U14) exists: the offer of a row a killed app left (U8), test
- * mode, and the dev links (the slice, spike, gallery, audio check, rowing overlays) in dev builds.
- * Only the slice saves rows until U14, so a leftover row is the slice's.
+ * Launch screen until the home route (U14) exists. In dev builds: the offer of a row a killed app left
+ * (U8), test mode, and the dev links. Only the slice saves rows until U14, and a release build can't
+ * open it, so a release build offers nothing to pick up.
  */
 export default function Index() {
   return (
     <View style={styles.screen}>
-      <LeftoverRowOffer
-        path={SLICE_PATH}
-        plan={SLICE_PLAN}
-        onPickUp={() => router.push('/session/slice?resume=1')}
-      />
+      {__DEV__ ? (
+        <LeftoverRowOffer
+          path={SLICE_PATH}
+          plan={SLICE_PLAN}
+          onPickUp={() => router.push('/session/slice?resume=1')}
+        />
+      ) : null}
       <Text style={styles.title}>Nor4x4</Text>
       {__DEV__ && isTestMode ? <Text style={styles.note}>Test mode</Text> : null}
       {__DEV__ ? (

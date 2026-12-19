@@ -1,3 +1,19 @@
+/** Every sound's name: SOUND_FILES and every record built by `soundRecord` are checked against it. */
+export const SOUND_NAMES = [
+  'war-horn',
+  'end-gong',
+  'push-start-strike',
+  'hold-signal',
+  'drum-catch',
+  'drum-tap',
+  'ease-off-bell',
+  'sea-calm',
+  'crew-murmur',
+] as const;
+
+/** The name of one sound file in assets/audio. */
+export type SoundName = (typeof SOUND_NAMES)[number];
+
 /**
  * Every sound in assets/audio, bundled by Metro (see docs/design/sound-spec.md). The files are built
  * by docs/design/tools/build_sounds.py; a missing one fails the bundle and the Jest run.
@@ -12,10 +28,22 @@ export const SOUND_FILES = {
   'ease-off-bell': require('../../../assets/audio/ease-off-bell.wav') as number,
   'sea-calm': require('../../../assets/audio/sea-calm.m4a') as number,
   'crew-murmur': require('../../../assets/audio/crew-murmur.m4a') as number,
-};
+} satisfies Record<SoundName, number>;
 
-/** The name of one sound file in assets/audio. */
-export type SoundName = keyof typeof SOUND_FILES;
+/** Builds a record with one value per sound; written out so the compiler checks that none is missing. */
+export function soundRecord<T>(valueFor: (name: SoundName) => T): Record<SoundName, T> {
+  return {
+    'war-horn': valueFor('war-horn'),
+    'end-gong': valueFor('end-gong'),
+    'push-start-strike': valueFor('push-start-strike'),
+    'hold-signal': valueFor('hold-signal'),
+    'drum-catch': valueFor('drum-catch'),
+    'drum-tap': valueFor('drum-tap'),
+    'ease-off-bell': valueFor('ease-off-bell'),
+    'sea-calm': valueFor('sea-calm'),
+    'crew-murmur': valueFor('crew-murmur'),
+  };
+}
 
 /**
  * How far into a file its attack starts. The drum cuts keep 10 ms before each hit so it doesn't

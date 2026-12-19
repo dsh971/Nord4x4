@@ -236,6 +236,29 @@ describe('useRowingSession away from the app (R43)', () => {
   });
 });
 
+describe('useRowingSession when the sound fails', () => {
+  it('stops an engine that fails to start and says starting failed', async () => {
+    const { result } = await renderHook(() =>
+      useRowingSession(SLICE_PLAN, null, { clock: systemClock, isSoundOn: true }),
+    );
+    engines[0]?.start.mockRejectedValueOnce(new Error('session busy'));
+    await finishLoading();
+    expect(engines[0]?.stop).toHaveBeenCalled();
+    expect(result.current.soundError).toBe('Starting sound failed: session busy');
+  });
+
+  it('says stopping failed, not loading, when an unused engine fails to stop', async () => {
+    const { result } = await openRow();
+    nowMs = 4 * MINUTE;
+    await switchApp('background');
+    await switchApp('active');
+    await switchApp('background');
+    engines[1]?.stop.mockRejectedValueOnce(new Error('context stuck'));
+    await finishLoading();
+    expect(result.current.soundError).toBe('Stopping sound failed: context stuck');
+  });
+});
+
 describe('useRowingSession saving the row (U8)', () => {
   const recording: RowRecording = {
     kind: 'new',

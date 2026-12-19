@@ -8,7 +8,16 @@ import {
 
 import type { SessionEvent } from '../../domain/session/sessionMachine';
 import { isWorkSegment, type SegmentTiming } from '../../domain/session/sessionPlan';
-import { PLAYBACK_GAIN, SOUND_FILES, SOUND_ONSET_MS, type SoundName } from './assets';
+import { describeError } from '../../domain/errors/describeError';
+
+import {
+  PLAYBACK_GAIN,
+  SOUND_FILES,
+  SOUND_NAMES,
+  SOUND_ONSET_MS,
+  soundRecord,
+  type SoundName,
+} from './assets';
 import { drumHitsBetween, LOOKAHEAD_MS, type DrumGap } from './drumSchedule';
 import {
   drumGapMs,
@@ -52,6 +61,20 @@ function isWork(timing: SegmentTiming): boolean {
  * segments, the drum stroke by stroke, and every signal, each scheduled ahead on the audio clock.
  * Signals duck the rower's music by switching session options (KTD9, trial A).
  */
+/** Rethrows `error` once `cleanUp` has run; if that fails too, the error thrown names both. */
+async function cleanUpAndRethrow(
+  error: unknown,
+  what: string,
+  cleanUp: () => Promise<unknown>,
+): Promise<never> {
+  try {
+    await cleanUp();
+  } catch (cleanUpError) {
+    throw new Error(`${describeError(error)}; ${what} also failed: ${describeError(cleanUpError)}`);
+  }
+  throw error;
+}
+
 export class AudioEngine {
   private readonly gains: Record<SoundName, GainNode>;
   private readonly crewFade: GainNode;
@@ -95,21 +118,34 @@ export class AudioEngine {
     this.crewFade.connect(this.gains['crew-murmur']);
   }
 
-  /** Decodes every sound; rejects if any file fails to decode. */
+  /** Decodes every sound; rejects, with the audio context closed, if any file fails to decode. */
   static async load(): Promise<AudioEngine> {
     const context = new AudioContext();
-    const names = Object.keys(SOUND_FILES) as SoundName[];
-    const decoded = await Promise.all(
-      names.map((name) => context.decodeAudioData(SOUND_FILES[name])),
-    );
-    const buffers = Object.fromEntries(names.map((name, index) => [name, decoded[index]]));
-    return new AudioEngine(context, buffers as Record<SoundName, AudioBuffer>);
+    try {
+      const decoded = new Map(
+        await Promise.all(
+          SOUND_NAMES.map(
+            async (name) => [name, await context.decodeAudioData(SOUND_FILES[name])] as const,
+          ),
+        ),
+      );
+      const buffers = soundRecord((name) => {
+        const buffer = decoded.get(name);
+        if (buffer === undefined) {
+          throw new Error(`The sound ${name} was not decoded`);
+        }
+        return buffer;
+      });
+      return new AudioEngine(context, buffers);
+    } catch (error) {
+      // Nothing else holds the context yet, so it is closed here or never.
+      return cleanUpAndRethrow(error, 'closing the audio context', () => context.close());
+    }
   }
 
   /** Each decoded sound's length in seconds, to check on the phone that the loops decode exactly. */
   get durations(): Record<SoundName, number> {
-    const entries = Object.entries(this.buffers).map(([name, buffer]) => [name, buffer.duration]);
-    return Object.fromEntries(entries) as Record<SoundName, number>;
+    return soundRecord((name) => this.buffers[name].duration);
   }
 
   /** Starts the sea and crew loops and maps session time `sessionMs` to now on the audio clock. */
@@ -197,13 +233,18 @@ export class AudioEngine {
     }
   }
 
-  /** Stops every sound and gives the audio session back. */
+  /** Stops every sound and gives the audio session back, even if the context fails to close. */
   async stop(): Promise<void> {
     this.releaseDuck();
     this.loops.forEach((loop) => loop.stop());
     this.loops = [];
-    await this.context.close();
-    await AudioManager.setAudioSessionActivity(false);
+    const giveSessionBack = () => AudioManager.setAudioSessionActivity(false);
+    try {
+      await this.context.close();
+    } catch (error) {
+      return cleanUpAndRethrow(error, 'giving the audio session back', giveSessionBack);
+    }
+    await giveSessionBack();
   }
 
   private playSignal(kind: SignalKind, atMs: number, nowMs: number): void {

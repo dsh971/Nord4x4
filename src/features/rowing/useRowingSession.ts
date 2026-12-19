@@ -147,27 +147,40 @@ export function useRowingSession(
     soundStateRef.current = 'loading';
     const generation = soundGenerationRef.current;
     const isStillWanted = () => generation === soundGenerationRef.current;
-    AudioEngine.load()
-      .then(async (engine) => {
+    const turnOffIfStillWanted = () => {
+      if (isStillWanted()) {
+        soundStateRef.current = 'off';
+      }
+    };
+    const stopUnused = (engine: AudioEngine) => engine.stop().catch(report('Stopping sound'));
+    AudioEngine.load().then(
+      async (engine) => {
         if (!isStillWanted()) {
-          await engine.stop();
+          await stopUnused(engine);
           return;
         }
-        await engine.start(session.tick().sessionMs, segmentTimings(plan));
+        try {
+          await engine.start(session.tick().sessionMs, segmentTimings(plan));
+        } catch (error) {
+          // A start that failed part way may have the session active and the context running.
+          turnOffIfStillWanted();
+          report('Starting sound')(error);
+          await stopUnused(engine);
+          return;
+        }
         if (!isStillWanted()) {
-          await engine.stop();
+          await stopUnused(engine);
           return;
         }
         engineRef.current = engine;
         soundStateRef.current = 'playing';
         session.setSound(engine);
-      })
-      .catch((error: unknown) => {
-        if (isStillWanted()) {
-          soundStateRef.current = 'off';
-        }
+      },
+      (error: unknown) => {
+        turnOffIfStillWanted();
         setSoundError(`Sound failed to load: ${describeError(error)}`);
-      });
+      },
+    );
   }, [isSoundOn, plan, report, session]);
 
   useEffect(() => {

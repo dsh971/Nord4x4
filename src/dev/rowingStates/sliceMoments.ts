@@ -5,9 +5,8 @@ import { EASY_RATE } from '../../domain/session/sessionBuilders';
 import { createSessionMachine, type SessionMachine } from '../../domain/session/sessionMachine';
 import type { SessionPlan } from '../../domain/session/sessionPlan';
 import type { HeartInput } from '../../features/rowing/gaugeModel';
+import { MINUTE, SECOND } from '../../domain/time';
 
-export const SECOND = 1000;
-export const MINUTE = 60 * SECOND;
 /** Board 3.2: push 2 of 3 with 1:48 left, 12:48 left in the session. */
 export const PUSH_2_AT_1_48_LEFT = 17 * MINUTE + 12 * SECOND;
 /** Board 3.3: the rest 10 s before push 2, its warning up (from 13 s before, since G6e). */

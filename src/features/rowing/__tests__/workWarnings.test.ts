@@ -1,7 +1,7 @@
 import { SLICE_PLAN } from '../../../content/slicePlan';
-import { MINUTE, SECOND } from '../../../dev/rowingStates/sliceMoments';
 import { segmentTimings } from '../../../domain/session/sessionPlan';
 import { stillRowingNotice, workWarningsFrom } from '../workWarnings';
+import { MINUTE, SECOND } from '../../../domain/time';
 
 const timings = segmentTimings(SLICE_PLAN);
 

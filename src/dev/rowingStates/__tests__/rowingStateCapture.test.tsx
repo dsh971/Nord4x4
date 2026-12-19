@@ -26,10 +26,6 @@ describe('rowing state capture mode (G7c)', () => {
     jest.spyOn(LogBox, 'ignoreAllLogs');
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it('offers each still moment the screenshots need, under unique ids, and no live loop', () => {
     expect(new Set(CAPTURE_STATE_IDS).size).toBe(CAPTURE_STATE_IDS.length);
     expect(CAPTURE_STATE_IDS).toEqual(

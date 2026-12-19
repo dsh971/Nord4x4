@@ -34,10 +34,7 @@ jest.mock('react-native-audio-api', () => {
 });
 
 beforeEach(() => {
-  jest.mocked(AudioContext).mockClear();
-  jest.mocked(AudioManager.setAudioSessionActivity).mockClear();
-  mockClose.mockClear();
-  mockDecode.mockClear().mockImplementation(decodeEveryFile);
+  mockDecode.mockImplementation(decodeEveryFile);
 });
 
 describe('AudioEngine.load', () => {

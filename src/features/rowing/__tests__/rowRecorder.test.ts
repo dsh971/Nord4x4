@@ -1,6 +1,6 @@
 import { SLICE_PLAN } from '../../../content/slicePlan';
 import { FAKE_MAX_HEART_RATE, fakeHeartRate } from '../../../dev/fakeHeartTrace';
-import { HR_SLICE, MINUTE, SECOND } from '../../../dev/rowingStates/sliceMoments';
+import { HR_SLICE } from '../../../dev/rowingStates/sliceMoments';
 import type { SavedCheckpoint } from '../../../domain/rows/rowRecord';
 import { ManualClock } from '../../../domain/session/clock';
 import { plannedLengthMs, type SessionPlan } from '../../../domain/session/sessionPlan';
@@ -20,6 +20,7 @@ import {
   RowRecorder,
   type RowRecording,
 } from '../rowRecorder';
+import { MINUTE, SECOND } from '../../../domain/time';
 
 // 2025-12-15 09:00 local time, so the saved day doesn't depend on the machine's time zone.
 const WALL_START_MS = new Date(2025, 11, 15, 9, 0, 0).getTime();

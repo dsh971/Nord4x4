@@ -1,9 +1,7 @@
 import { EASY_RATE, hardSession } from '../sessionBuilders';
 import type { SessionEvent } from '../sessionMachine';
 import type { CoachingMode, HeartRateZone, OpenSegment, SessionPlan } from '../sessionPlan';
-
-export const SECOND = 1000;
-export const MINUTE = 60 * SECOND;
+import { MINUTE, SECOND } from '../../time';
 
 export const PUSH_ZONE: HeartRateZone = { lowPercentOfMax: 85, highPercentOfMax: 95 };
 

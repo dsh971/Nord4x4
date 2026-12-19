@@ -47,11 +47,6 @@ const WARNINGS: WarningNotification[] = [
 
 beforeEach(() => {
   mockCalls.length = 0;
-  jest.mocked(Notifications.scheduleNotificationAsync).mockClear();
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 describe('warning notifications (R43)', () => {

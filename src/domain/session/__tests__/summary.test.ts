@@ -1,5 +1,6 @@
 import { summarizeSession } from '../summary';
-import { fourByFourPlan, MINUTE, rowFreelyPlan } from './fixtures';
+import { fourByFourPlan, rowFreelyPlan } from './fixtures';
+import { MINUTE } from '../../time';
 
 describe('summarizeSession', () => {
   it('counts every push of a completed session', () => {

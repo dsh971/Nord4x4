@@ -16,9 +16,9 @@ import { Text } from '../../design/components/Text';
 import { colors, space } from '../../design/tokens';
 import { AudioEngine } from '../../services/audio/audioEngine';
 import { LOOKAHEAD_MS } from '../../services/audio/drumSchedule';
+import { MINUTE } from '../../domain/time';
 
 const TICK_MS = 100;
-const MINUTE = 60_000;
 const TIMINGS = segmentTimings(SLICE_PLAN);
 const FIRST_PUSH = TIMINGS.find((timing) => timing.segment.type === 'push');
 

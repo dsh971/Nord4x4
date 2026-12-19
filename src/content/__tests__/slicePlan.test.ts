@@ -1,7 +1,6 @@
 import { plannedLengthMs, validateSessionPlan } from '../../domain/session/sessionPlan';
 import { SLICE_PLAN } from '../slicePlan';
-
-const MINUTE = 60_000;
+import { MINUTE } from '../../domain/time';
 
 describe('the slice plan (U7: week 3 Beginner, 3×3′ / 3′)', () => {
   it('can be rowed, lasts 30 minutes and coaches by effort', () => {

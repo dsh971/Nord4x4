@@ -1,8 +1,8 @@
 import { timedSegment } from '../../../domain/session/sessionBuilders';
 import { segmentTimings, type SessionPlan } from '../../../domain/session/sessionPlan';
 import { drumHitsBetween, type DrumHit } from '../drumSchedule';
+import { SECOND } from '../../../domain/time';
 
-const SECOND = 1000;
 const STROKE_AT_27 = 60_000 / 27;
 const STROKE_AT_20 = 60_000 / 20;
 

@@ -3,7 +3,6 @@ import * as Notifications from 'expo-notifications';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { SLICE_PLAN } from '../../../content/slicePlan';
-import { MINUTE, SECOND } from '../../../dev/rowingStates/sliceMoments';
 import { MAX_SLICE_SPEED, planAtSpeed } from '../../../dev/slicePace';
 import { SpedUpClock } from '../../../dev/spedUpClock';
 import { ManualClock, systemClock } from '../../../domain/session/clock';
@@ -15,6 +14,7 @@ import { openTestDatabase } from '../../../services/db/testing/openTestDatabase'
 import { RETRY_AFTER_MS, type RowRecording } from '../rowRecorder';
 import { STALE_CUE_MS } from '../../../domain/session/sessionMachine';
 import { TICK_MS, useRowingSession } from '../useRowingSession';
+import { MINUTE, SECOND } from '../../../domain/time';
 
 jest.mock('../../../services/audio/audioEngine', () => ({ AudioEngine: { load: jest.fn() } }));
 // expo-sqlite is native, so a recorded row saves to better-sqlite3 with the same migrations.
@@ -56,6 +56,25 @@ let unfinishedLoads: (() => void)[] = [];
 let changeApp: (state: AppStateStatus) => void = () => {};
 
 beforeEach(() => {
+  // Only the screen's tick interval is faked, so a test runs its ticks without waiting on real time;
+  // promises, timeouts and both clocks behave as they do for real.
+  jest.useFakeTimers({
+    doNotFake: [
+      'Date',
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'setImmediate',
+      'clearImmediate',
+      'setTimeout',
+      'clearTimeout',
+    ],
+  });
   nowMs = 0;
   engines = [];
   unfinishedLoads = [];
@@ -73,13 +92,10 @@ beforeEach(() => {
     changeApp = listener;
     return { remove: jest.fn() };
   });
-  jest.mocked(Notifications.scheduleNotificationAsync).mockClear();
-  jest.mocked(Notifications.cancelAllScheduledNotificationsAsync).mockClear();
-  jest.mocked(Notifications.dismissAllNotificationsAsync).mockClear();
 });
 
 afterEach(() => {
-  jest.restoreAllMocks();
+  jest.useRealTimers();
 });
 
 /** Lets loads, starts and the notification queue settle. */
@@ -116,10 +132,10 @@ async function openRow({
   return hook;
 }
 
-/** Lets a few of the screen's 100 ms ticks run, on the real timer. */
+/** Runs three of the screen's ticks. */
 async function ticks() {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    jest.advanceTimersByTime(3 * TICK_MS);
   });
 }
 
@@ -367,10 +383,13 @@ describe('useRowingSession on a test clock with sound off (G7a)', () => {
     const hook = await renderHook(() =>
       useRowingSession(planAtSpeed(SLICE_PLAN, 10), null, { clock, isSoundOn: false }),
     );
+    const openedWithMs = hook.result.current.view.getSeatedRemainingMs;
     base.advanceBy(2_500);
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      jest.advanceTimersByTime(TICK_MS);
     });
+    // A tick ran: 2.5 s at 10× is 25 s of session time.
+    expect(hook.result.current.view.getSeatedRemainingMs).toBe(openedWithMs - 25_000);
     expect(hook.result.current.view.phase).toBe('getSeated');
     await act(async () => {
       hook.result.current.startNow();

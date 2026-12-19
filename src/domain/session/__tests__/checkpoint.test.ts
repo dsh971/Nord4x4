@@ -1,7 +1,8 @@
 import { parseCheckpoint } from '../checkpoint';
 import { ManualClock } from '../clock';
 import { createSessionMachine, restoreSessionMachine, type PauseReason } from '../sessionMachine';
-import { describeEvent, fourByFourPlan, MINUTE, SECOND } from './fixtures';
+import { describeEvent, fourByFourPlan } from './fixtures';
+import { MINUTE, SECOND } from '../../time';
 
 const WALL_SAVED_MS = 1_800_000_000_000;
 

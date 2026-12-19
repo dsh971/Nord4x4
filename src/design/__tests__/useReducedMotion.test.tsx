@@ -9,10 +9,6 @@ describe('useReducedMotion', () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it('follows iOS when nothing overrides it', async () => {
     const { result } = await renderHook(() => useReducedMotion());
     await waitFor(() => expect(result.current).toBe(false));

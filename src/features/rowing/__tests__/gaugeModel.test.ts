@@ -22,13 +22,12 @@ import {
   heart,
   HR_SLICE,
   machineAt,
-  MINUTE,
   PUSH_2_AT_1_48_LEFT,
   PUSH_2_STARTS,
   REST_10_S_BEFORE_PUSH_2,
   ROW_FREELY,
-  SECOND,
 } from '../../../dev/rowingStates/sliceMoments';
+import { MINUTE, SECOND } from '../../../domain/time';
 
 function gaugeAt(sessionMs: number, plan: SessionPlan = SLICE_PLAN, input = heart(159)) {
   return describeGauge(plan, machineAt(sessionMs, plan).snapshot(), input);

@@ -1,14 +1,8 @@
 import { ManualClock } from '../clock';
 import { hardSession, timedSegment } from '../sessionBuilders';
 import { createSessionMachine, type SessionEvent, type SessionMachine } from '../sessionMachine';
-import {
-  describeEvent,
-  fourByFourPlan,
-  MINUTE,
-  PUSH_ZONE,
-  rowFreelyPlan,
-  SECOND,
-} from './fixtures';
+import { describeEvent, fourByFourPlan, PUSH_ZONE, rowFreelyPlan } from './fixtures';
+import { MINUTE, SECOND } from '../../time';
 
 /** Moves the clock in steps up to `totalMs`, advancing the machine after each step. */
 function runFor(

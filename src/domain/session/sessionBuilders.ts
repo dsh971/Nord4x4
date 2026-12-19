@@ -7,9 +7,8 @@ import {
   type StrokeRateRange,
   type TimedSegment,
 } from './sessionPlan';
+import { MINUTE, SECOND } from '../time';
 
-const SECOND = 1000;
-const MINUTE = 60 * SECOND;
 /** A kind of rowing's drum rate and the range around it the rower aims for. */
 export type RowingRate = {
   readonly strokesPerMinute: number;

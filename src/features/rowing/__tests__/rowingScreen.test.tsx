@@ -1,12 +1,12 @@
 import { render, screen } from '@testing-library/react-native';
 
 import { SLICE_PLAN } from '../../../content/slicePlan';
-import { MINUTE } from '../../../dev/rowingStates/sliceMoments';
 import { ManualClock } from '../../../domain/session/clock';
 import type { Database } from '../../../services/db/database';
 import { startVoyage } from '../../../services/db/repositories/voyageRepository';
 import { openTestDatabase } from '../../../services/db/testing/openTestDatabase';
 import { RowingScreen } from '../RowingScreen';
+import { MINUTE } from '../../../domain/time';
 
 // The scene runs natively (Skia, Reanimated); here it only has to stand behind the pause sheet.
 jest.mock('../InkScene', () => ({ InkScene: () => null }));

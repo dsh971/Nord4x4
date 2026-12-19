@@ -1,5 +1,5 @@
 import { SLICE_PLAN } from '../../../content/slicePlan';
-import { PUSH_2_STARTS, SECOND } from '../../../dev/rowingStates/sliceMoments';
+import { PUSH_2_STARTS } from '../../../dev/rowingStates/sliceMoments';
 import { ManualClock } from '../../../domain/session/clock';
 import { hornCueAtMs } from '../../../domain/session/sessionMachine';
 import { segmentTimings } from '../../../domain/session/sessionPlan';
@@ -8,6 +8,7 @@ import { AudioEngine } from '../../../services/audio/audioEngine';
 import { LOOKAHEAD_MS } from '../../../services/audio/drumSchedule';
 import { DUCK_HOLD_MS } from '../../../services/audio/signalSounds';
 import { RowingSession } from '../rowingSession';
+import { SECOND } from '../../../domain/time';
 
 // Jest resolves every bundled file to one stub, so each file is mocked as its own name instead.
 jest.mock('../../../services/audio/assets', () => {

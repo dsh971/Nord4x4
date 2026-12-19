@@ -38,11 +38,10 @@ function lastRecording(): RowRecording | null | undefined {
 describe('the slice route saving its rows (M2a′)', () => {
   beforeEach(async () => {
     mockParams = {};
-    mockRowedWith.mockClear();
     mockDatabase = (await openTestDatabase()).db;
   });
 
-  it('saves a real-time row into the dev voyage', async () => {
+  it('records a real-time row as a new row of the dev voyage', async () => {
     await render(<SliceRoute />);
     expect(lastRecording()).toBe(NEW_SLICE_ROW);
   });

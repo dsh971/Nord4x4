@@ -1,7 +1,6 @@
 import { hardSession } from '../domain/session/sessionBuilders';
 import type { SessionPlan } from '../domain/session/sessionPlan';
-
-const MINUTE = 60_000;
+import { MINUTE } from '../domain/time';
 
 /**
  * The one session the rowable slice rows (U7): week 3 of the Beginner voyage, 3×3′ with 3′ rests at

@@ -9,10 +9,13 @@ jest.mock('expo-notifications', () => ({
   dismissAllNotificationsAsync: jest.fn(() => Promise.resolve()),
 }));
 
+// Read as the file loads: Jest clears every mock's calls before each test.
+const handlerCalls = [...jest.mocked(Notifications.setNotificationHandler).mock.calls];
+
 describe('root layout', () => {
   it('installs the handler that hides warnings in the app as soon as it loads', async () => {
-    expect(Notifications.setNotificationHandler).toHaveBeenCalledTimes(1);
-    const handler = jest.mocked(Notifications.setNotificationHandler).mock.calls[0]?.[0];
+    expect(handlerCalls).toHaveLength(1);
+    const handler = handlerCalls[0]?.[0];
     await expect(handler?.handleNotification({} as Notifications.Notification)).resolves.toEqual({
       shouldPlaySound: false,
       shouldSetBadge: false,

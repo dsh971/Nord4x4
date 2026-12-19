@@ -24,8 +24,11 @@ const MockPressable = Pressable;
 const MockText = Text;
 
 describe('launch screen', () => {
-  it('shows the app name and no test-mode label in a normal build', async () => {
+  beforeEach(() => {
     mockIsTestMode = false;
+  });
+
+  it('shows the app name and no test-mode label in a normal build', async () => {
     await render(<LaunchScreen />);
     expect(screen.getByText('Nor4x4')).toBeOnTheScreen();
     expect(screen.queryByText('Test mode')).not.toBeOnTheScreen();

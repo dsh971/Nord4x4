@@ -15,13 +15,13 @@ import {
   COOL_DOWN,
   heart,
   machineAt,
-  MINUTE,
   PUSH_2_AT_1_48_LEFT,
   REST_10_S_BEFORE_PUSH_2,
   HR_SLICE,
   ROW_FREELY,
 } from '../../../dev/rowingStates/sliceMoments';
 import { BAND_MAX_FONT_SCALE, GAUGE_MAX_FONT_SCALE } from '../CornerGauge';
+import { MINUTE } from '../../../domain/time';
 
 // Segment 7 of the slice: warm-up (0–4), push 1 (5), rest (6), push 2 (7).
 const PUSH_2_SEGMENT = 7;

@@ -10,8 +10,7 @@ import { ShipIcon } from '../../design/components/ShipIcon';
 import { Text } from '../../design/components/Text';
 import { ZoneChip, type ZoneState } from '../../design/components/ZoneChip';
 import { colors, radius, space, type ColorRole } from '../../design/tokens';
-
-const MINUTE = 60_000;
+import { MINUTE } from '../../domain/time';
 
 // Week 3: 3×3′ with 3′ rests, as on board 2.1.
 const WEEK_3_SHAPE: BarSegment[] = [

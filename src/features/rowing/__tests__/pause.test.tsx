@@ -4,12 +4,8 @@ import { SLICE_PLAN } from '../../../content/slicePlan';
 import { STOP_LINE } from '../copy';
 import { describeGauge } from '../gaugeModel';
 import { PauseSheet } from '../PauseSheet';
-import {
-  machineAt,
-  MINUTE,
-  PUSH_2_AT_1_48_LEFT,
-  SECOND,
-} from '../../../dev/rowingStates/sliceMoments';
+import { machineAt, PUSH_2_AT_1_48_LEFT } from '../../../dev/rowingStates/sliceMoments';
+import { MINUTE, SECOND } from '../../../domain/time';
 
 /** The gauge as the pause sheet gets it: from a session paused mid-push, with 1:48 left. */
 function pausedGauge() {

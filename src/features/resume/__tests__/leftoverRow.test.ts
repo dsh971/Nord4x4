@@ -11,9 +11,8 @@ import { readRoutePosition, startVoyage } from '../../../services/db/repositorie
 import { checkpoint } from '../../../services/db/schema';
 import { openTestDatabase } from '../../../services/db/testing/openTestDatabase';
 import { readLeftover, saveLeftoverAsPartlyRowed } from '../leftoverRow';
+import { MINUTE, SECOND } from '../../../domain/time';
 
-const SECOND = 1000;
-const MINUTE = 60 * SECOND;
 const STARTED_AT_MS = new Date(2025, 11, 15, 7, 30).getTime();
 
 async function withLeftover(): Promise<{

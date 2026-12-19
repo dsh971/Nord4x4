@@ -1,6 +1,6 @@
 import { SLICE_PLAN } from '../../../content/slicePlan';
 import { FAKE_MAX_HEART_RATE, fakeHeartRate } from '../../../dev/fakeHeartTrace';
-import { HR_SLICE, MINUTE, PUSH_2_STARTS, SECOND } from '../../../dev/rowingStates/sliceMoments';
+import { HR_SLICE, PUSH_2_STARTS } from '../../../dev/rowingStates/sliceMoments';
 import { rowFreelyPlan } from '../../../domain/session/__tests__/fixtures';
 import { parseCheckpoint } from '../../../domain/session/checkpoint';
 import { ManualClock } from '../../../domain/session/clock';
@@ -8,6 +8,7 @@ import { segmentTimings } from '../../../domain/session/sessionPlan';
 import type { SessionView } from '../../../services/audio/audioEngine';
 import { SIGNAL_BANNERS, WARNING_BANNERS } from '../banners';
 import { RowingSession, type RowingView, type SessionSoundCues } from '../rowingSession';
+import { MINUTE, SECOND } from '../../../domain/time';
 
 class RecordingSound implements SessionSoundCues {
   readonly views: SessionView[] = [];

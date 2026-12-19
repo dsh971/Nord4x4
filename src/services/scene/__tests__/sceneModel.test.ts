@@ -2,9 +2,7 @@ import { timedSegment } from '../../../domain/session/sessionBuilders';
 import { segmentTimings, type SessionPlan } from '../../../domain/session/sessionPlan';
 import { drumHitsBetween } from '../../audio/drumSchedule';
 import { oarPose, sceneClockMs, sceneStateAt, strokePhaseAt, toSceneTimeline } from '../sceneModel';
-
-const SECOND = 1000;
-const MINUTE = 60 * SECOND;
+import { MINUTE, SECOND } from '../../../domain/time';
 
 // Segment lengths that aren't whole strokes, so the grid restarts mid-stroke at each boundary.
 const PLAN: SessionPlan = {

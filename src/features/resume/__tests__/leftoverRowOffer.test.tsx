@@ -14,6 +14,7 @@ import { startVoyage } from '../../../services/db/repositories/voyageRepository'
 import { checkpoint } from '../../../services/db/schema';
 import { openTestDatabase } from '../../../services/db/testing/openTestDatabase';
 import { LeftoverRowOffer } from '../LeftoverRowOffer';
+import { MINUTE } from '../../../domain/time';
 
 // expo-sqlite is native, so the offer reads better-sqlite3 with the same migrations.
 let mockDatabase: Database;
@@ -27,8 +28,6 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => mockUseEffect(effect, [effect]),
 }));
 const mockedMigrations = jest.mocked(useDatabaseMigrations);
-
-const MINUTE = 60_000;
 
 function leaveRow(sessionMs: number): number {
   const voyageId = startVoyage(mockDatabase, 1_765_000_000_000);

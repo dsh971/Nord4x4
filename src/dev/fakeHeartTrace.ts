@@ -1,7 +1,7 @@
 import type { HeartRateReading } from '../domain/sensors/heartRateSource';
 import { pushPositionAt, segmentTimings, type SessionPlan } from '../domain/session/sessionPlan';
+import { SECOND } from '../domain/time';
 
-const SECOND = 1000;
 // The boards' sample rower: max 184 bpm, so the slice's 85–90% push target is 156–166.
 export const FAKE_MAX_HEART_RATE = 184;
 // Push 2 climbs past 95% of max (174.8) for 30 s, a minute in, so the ease-off fires once.

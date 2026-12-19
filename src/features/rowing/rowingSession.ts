@@ -3,12 +3,12 @@ import { INITIAL_EASE_OFF, observeHeartRate, type EaseOffState } from '../../dom
 import type { HeartRateSample } from '../../domain/rows/rowRecord';
 import type { SessionCheckpoint } from '../../domain/session/checkpoint';
 import type { MonotonicClock } from '../../domain/session/clock';
+import type { PauseReason } from '../../domain/session/pauseReason';
 import {
   createSessionMachine,
   restoreSessionMachine,
   warningBannerWorkAt,
   sessionClockMs,
-  type PauseReason,
   type SessionEvent,
   type SessionMachine,
   type SessionSnapshot,

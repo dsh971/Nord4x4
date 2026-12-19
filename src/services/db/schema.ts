@@ -18,7 +18,8 @@ import {
   MAX_HEART_RATE_SOURCES,
   ROWING_PATHS,
 } from '../../domain/profile/profile';
-import { ENJOYMENT_RATINGS, ROW_KINDS, ROW_OUTCOMES } from '../../domain/rows/rowRecord';
+import { ENJOYMENT_RATINGS, ROW_KINDS } from '../../domain/rows/rowRecord';
+import { ROW_OUTCOMES } from '../../domain/session/outcome';
 
 // Every constrained column has a CHECK built from the domain's own list of values, so a row read
 // back is one the app could have written. The CHECKs that run are the generated migrations', so a

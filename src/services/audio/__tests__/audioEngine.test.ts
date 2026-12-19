@@ -56,6 +56,25 @@ describe('AudioEngine.load', () => {
     expect(mockClose).toHaveBeenCalledTimes(1);
   });
 
+  it('waits for the other decodes to finish before closing the context', async () => {
+    let finishSea: (buffer: { duration: number }) => void = () => {};
+    mockDecode.mockImplementation((name: string) =>
+      name === 'war-horn'
+        ? Promise.reject(new Error('war-horn is corrupt'))
+        : name === 'sea-calm'
+          ? new Promise((resolve) => {
+              finishSea = resolve;
+            })
+          : Promise.resolve({ duration: 1 }),
+    );
+    const loading = AudioEngine.load();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(mockClose).not.toHaveBeenCalled();
+    finishSea({ duration: 1 });
+    await expect(loading).rejects.toThrow('war-horn is corrupt');
+    expect(mockClose).toHaveBeenCalledTimes(1);
+  });
+
   it('names both failures when the context fails to close as well', async () => {
     mockDecode.mockImplementation(() => Promise.reject(new Error('sea-calm is corrupt')));
     mockClose.mockRejectedValueOnce(new Error('close failed'));

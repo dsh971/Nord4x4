@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { SLICE_PLAN } from '../src/content/slicePlan';
 import { Text } from '../src/design/components/Text';
 import { colors } from '../src/design/tokens';
+import { typography } from '../src/design/typography';
 import { SLICE_PATH } from '../src/dev/sliceRecording';
 import { isTestMode } from '../src/dev/testMode';
 import { LeftoverRowOffer } from '../src/features/resume/LeftoverRowOffer';
@@ -63,7 +64,7 @@ const styles = StyleSheet.create({
   link: {
     marginTop: 24,
     padding: 12,
-    fontSize: 15,
+    ...typography.body,
     color: colors.textPrimary,
     textDecorationLine: 'underline',
   },

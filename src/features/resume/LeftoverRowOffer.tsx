@@ -12,7 +12,12 @@ import type { Database } from '../../services/db/database';
 import { getDatabase, useDatabaseMigrations } from '../../services/db/client';
 import { clearCheckpoint } from '../../services/db/repositories/checkpointRepository';
 import { formatClock } from '../rowing/gaugeModel';
-import { readLeftover, saveLeftoverAsPartlyRowed, type Leftover } from './leftoverRow';
+import {
+  describeMisfit,
+  readLeftover,
+  saveLeftoverAsPartlyRowed,
+  type Leftover,
+} from './leftoverRow';
 
 /**
  * At launch (U8): opens the app's data, then offers the row a killed app left, to pick up or save as
@@ -86,14 +91,14 @@ export function LeftoverRowOffer({
     <Button
       label="Save as Partly rowed"
       variant="secondary"
-      onPress={act('Saving it', (db) => saveLeftoverAsPartlyRowed(db, leftover, { path, plan }))}
+      onPress={act('Saving it', (db) => saveLeftoverAsPartlyRowed(db, leftover, { path }))}
     />
   );
   if (leftover.kind === 'misfit') {
     return (
       <Card
         eyebrow="An unfinished row can't be picked up"
-        body={`${rowed} ${leftover.message}.`}
+        body={`${rowed} ${describeMisfit(leftover.misfit)}`}
         error={actionError}
       >
         {saveAsPartlyRowed}

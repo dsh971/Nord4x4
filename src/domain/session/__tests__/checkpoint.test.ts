@@ -1,6 +1,7 @@
 import { parseCheckpoint } from '../checkpoint';
 import { ManualClock } from '../clock';
-import { createSessionMachine, restoreSessionMachine, type PauseReason } from '../sessionMachine';
+import type { PauseReason } from '../pauseReason';
+import { createSessionMachine, restoreSessionMachine } from '../sessionMachine';
 import { describeEvent, fourByFourPlan } from './fixtures';
 import { MINUTE, SECOND } from '../../time';
 

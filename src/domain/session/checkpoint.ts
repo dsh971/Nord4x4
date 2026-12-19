@@ -1,4 +1,4 @@
-import { isPauseReason, type PauseReason } from './pauseReason';
+import { isPauseReason, PAUSE_REASONS, type PauseReason } from './pauseReason';
 
 /**
  * A rowing session's state as saved every 10 s (KTD4), so a killed app can pick the row up again.
@@ -42,7 +42,7 @@ export function parseCheckpoint(value: unknown): SessionCheckpoint {
   // Checkpoints saved before the reason was kept are dev-only; a guessed reason would show the wrong pause sheet.
   if (!isPauseReason(fields.pauseReason)) {
     throw new Error(
-      `A paused checkpoint's pauseReason must be "longPress" or "interruption"; got ${JSON.stringify(fields.pauseReason)}`,
+      `A paused checkpoint's pauseReason must be one of ${PAUSE_REASONS.map((reason) => JSON.stringify(reason)).join(', ')}; got ${JSON.stringify(fields.pauseReason)}`,
     );
   }
   return { version: 1, phase, pauseReason: fields.pauseReason, ...times };

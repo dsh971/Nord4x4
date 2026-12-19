@@ -23,11 +23,19 @@ export type MaxHeartRate =
   | { readonly source: 'known'; readonly bpm: number }
   | { readonly source: 'age'; readonly age: number; readonly bpm: number };
 
-/** Every source of max HR, for the database's CHECK; the compiler holds it to `MaxHeartRate`'s. */
+/** Every source of max HR, for the database's CHECK. */
 export const MAX_HEART_RATE_SOURCES = [
   'known',
   'age',
 ] as const satisfies readonly MaxHeartRate['source'][];
+
+// `satisfies` refuses a source that isn't `MaxHeartRate`'s; this refuses one the list leaves out.
+const isEverySourceListed: [
+  Exclude<MaxHeartRate['source'], (typeof MAX_HEART_RATE_SOURCES)[number]>,
+] extends [never]
+  ? true
+  : false = true;
+void isEverySourceListed;
 
 /** A day of the week, 0 for Sunday, as JavaScript's `Date.getDay()` numbers them. */
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;

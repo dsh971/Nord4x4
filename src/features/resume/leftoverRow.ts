@@ -2,7 +2,7 @@ import { describeError } from '../../domain/errors/describeError';
 import type { RowingPath } from '../../domain/profile/profile';
 import { localDayOf } from '../../domain/rows/localDay';
 import type { SavedCheckpoint } from '../../domain/rows/rowRecord';
-import { checkpointMisfit } from '../../domain/session/sessionMachine';
+import { checkpointMisfit, type CheckpointMisfit } from '../../domain/session/sessionMachine';
 import { plannedLengthMs, type SessionPlan } from '../../domain/session/sessionPlan';
 import type { Database } from '../../services/db/database';
 import {
@@ -10,16 +10,24 @@ import {
   UnreadableCheckpointError,
 } from '../../services/db/repositories/checkpointRepository';
 import { saveRow } from '../../services/db/repositories/rowRepository';
+import { formatClock } from '../rowing/gaugeModel';
 
 /**
  * What a killed app left: nothing; a row to offer; a row its plan can't pick up, which can still be
  * saved as Partly rowed; a checkpoint that can't be read; or a database that failed to say. Only the
- * last never offers Discard, since the row may still be there once the database answers.
+ * last never offers Discard, since the row may still be there once the database answers. A row
+ * carries the planned length it would be saved with: its plan's, or none for a misfit, which wasn't
+ * that plan's row.
  */
 export type Leftover =
   | { readonly kind: 'none' }
-  | { readonly kind: 'row'; readonly saved: SavedCheckpoint }
-  | { readonly kind: 'misfit'; readonly saved: SavedCheckpoint; readonly message: string }
+  | { readonly kind: 'row'; readonly saved: SavedCheckpoint; readonly plannedMs: number | null }
+  | {
+      readonly kind: 'misfit';
+      readonly saved: SavedCheckpoint;
+      readonly misfit: CheckpointMisfit;
+      readonly plannedMs: null;
+    }
   | { readonly kind: 'unreadable'; readonly message: string }
   | { readonly kind: 'failed'; readonly message: string };
 
@@ -39,18 +47,27 @@ export function readLeftover(db: Database, plan: SessionPlan): Leftover {
   }
   if (saved === null) return { kind: 'none' };
   const misfit = checkpointMisfit(plan, saved.checkpoint);
-  return misfit === null ? { kind: 'row', saved } : { kind: 'misfit', saved, message: misfit };
+  return misfit === null
+    ? { kind: 'row', saved, plannedMs: plannedLengthMs(plan) }
+    : { kind: 'misfit', saved, misfit, plannedMs: null };
+}
+
+/** Why a leftover row can't be picked up, as a sentence for the rower. */
+export function describeMisfit(misfit: CheckpointMisfit): string {
+  return misfit.kind === 'beforeStart'
+    ? 'It was saved before the row started.'
+    : `It runs past the end of its row: ${formatClock(misfit.atMs, 'down')} of ${formatClock(misfit.lengthMs)}.`;
 }
 
 /**
- * Saves a killed row as Partly rowed (U8, R54): the time rowed up to its last checkpoint, with no
- * heart-rate samples, since those aren't checkpointed. A row that doesn't fit `plan` keeps no planned
- * length, since it wasn't that plan's. Saving it clears the checkpoint.
+ * Saves a killed row as Partly rowed (U8, R54): the time rowed up to its last checkpoint, with the
+ * planned length `readLeftover` gave it, and no heart-rate samples, since those aren't checkpointed.
+ * Saving it clears the checkpoint.
  */
 export function saveLeftoverAsPartlyRowed(
   db: Database,
   leftover: Extract<Leftover, { kind: 'row' | 'misfit' }>,
-  row: { readonly path: RowingPath; readonly plan: SessionPlan },
+  row: { readonly path: RowingPath },
 ): void {
   const { saved } = leftover;
   saveRow(db, saved.voyageId, {
@@ -58,7 +75,7 @@ export function saveLeftoverAsPartlyRowed(
     path: row.path,
     startedAtMs: saved.startedAtMs,
     day: localDayOf(saved.startedAtMs),
-    plannedMs: leftover.kind === 'row' ? plannedLengthMs(row.plan) : null,
+    plannedMs: leftover.plannedMs,
     rowedMs: Math.max(0, Math.round(saved.checkpoint.sessionMs)),
     outcome: 'partlyRowed',
     enjoyment: null,

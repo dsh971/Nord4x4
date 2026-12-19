@@ -11,7 +11,7 @@ import { NEW_SLICE_ROW, resumedSliceRow } from '../../src/dev/sliceRecording';
 import { isTestMode } from '../../src/dev/testMode';
 import { systemClock } from '../../src/domain/session/clock';
 import { RowingScreen } from '../../src/features/rowing/RowingScreen';
-import { readLeftover, type Leftover } from '../../src/features/resume/leftoverRow';
+import { describeMisfit, readLeftover, type Leftover } from '../../src/features/resume/leftoverRow';
 import { getDatabase, useDatabaseMigrations } from '../../src/services/db/client';
 
 /**
@@ -90,7 +90,11 @@ function ResumedSlice() {
     return <SliceError message="There is no unfinished row to pick up" />;
   }
   if (leftover.kind === 'misfit') {
-    return <SliceError message={`The unfinished row can't be picked up: ${leftover.message}`} />;
+    return (
+      <SliceError
+        message={`The unfinished row can't be picked up. ${describeMisfit(leftover.misfit)}`}
+      />
+    );
   }
   if (leftover.kind === 'unreadable') {
     return <SliceError message={`The unfinished row couldn't be read: ${leftover.message}`} />;

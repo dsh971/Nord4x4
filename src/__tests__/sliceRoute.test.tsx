@@ -98,7 +98,7 @@ describe('the slice route saving its rows (M2a′)', () => {
 
     expect(
       screen.getByText(
-        /The unfinished row can't be picked up: It runs past the plan's end, at 5940000 ms/,
+        "The unfinished row can't be picked up. It runs past the end of its row: 99:00 of 30:00.",
       ),
     ).toBeOnTheScreen();
     expect(mockRowedWith).not.toHaveBeenCalled();

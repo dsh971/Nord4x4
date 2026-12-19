@@ -14,8 +14,6 @@ import { summarizeSession, type SessionSummary } from './summary';
 /** Where a session is: Get seated, rowing, paused, or one of its two endings. */
 export type SessionPhase = 'getSeated' | 'rowing' | 'paused' | 'complete' | 'partlyRowed';
 
-export type { PauseReason } from './pauseReason';
-
 /** A session's phase, and while paused, what paused it: a paused session always has a reason. */
 export type SessionStatus =
   | { readonly phase: Exclude<SessionPhase, 'paused'> }
@@ -157,14 +155,22 @@ export function createSessionMachine(plan: SessionPlan, clock: MonotonicClock): 
   });
 }
 
-/** Why `plan` can't be picked up from `checkpoint`, or null if it can: its time lies outside the plan. */
-export function checkpointMisfit(plan: SessionPlan, checkpoint: SessionCheckpoint): string | null {
+/** Why a checkpoint lies outside its plan: saved before the row started, or past the plan's end. */
+export type CheckpointMisfit =
+  | { readonly kind: 'beforeStart' }
+  | { readonly kind: 'pastEnd'; readonly atMs: number; readonly lengthMs: number };
+
+/** Why `plan` can't be picked up from `checkpoint`, or null if it can. */
+export function checkpointMisfit(
+  plan: SessionPlan,
+  checkpoint: SessionCheckpoint,
+): CheckpointMisfit | null {
   if (checkpoint.sessionMs < 0) {
-    return `It was saved ${-checkpoint.sessionMs} ms before the row started`;
+    return { kind: 'beforeStart' };
   }
   const lengthMs = plannedLengthMs(plan);
   return lengthMs !== null && checkpoint.sessionMs > lengthMs
-    ? `It runs past the plan's end, at ${checkpoint.sessionMs} ms of ${lengthMs} ms`
+    ? { kind: 'pastEnd', atMs: checkpoint.sessionMs, lengthMs }
     : null;
 }
 
@@ -180,7 +186,11 @@ export function restoreSessionMachine(options: {
 }): SessionMachine {
   const { plan, clock, checkpoint, wallNowMs } = options;
   const misfit = checkpointMisfit(plan, checkpoint);
-  if (misfit !== null) throw new Error(misfit);
+  if (misfit !== null) {
+    throw new Error(
+      `A checkpoint at ${checkpoint.sessionMs} ms doesn't fit the plan (${misfit.kind})`,
+    );
+  }
   // A wall clock set backwards would rewind the row; treat it as no time away instead.
   const awayMs = Math.max(0, wallNowMs - checkpoint.savedAtWallMs);
   const sessionMs =

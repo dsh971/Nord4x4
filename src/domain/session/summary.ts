@@ -1,4 +1,4 @@
-import type { RowOutcome } from '../rows/rowRecord';
+import type { RowOutcome } from './outcome';
 import { plannedLengthMs, segmentTimings, type SessionPlan } from './sessionPlan';
 
 /** What a finished or abandoned session amounted to, before any heart-rate scoring (U12). */

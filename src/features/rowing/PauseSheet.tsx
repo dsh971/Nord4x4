@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { PauseReason } from '../../domain/session/sessionMachine';
+import type { PauseReason } from '../../domain/session/pauseReason';
 import { isWorkSegment } from '../../domain/session/sessionPlan';
 import { Button } from '../../design/components/Button';
 import { Text } from '../../design/components/Text';

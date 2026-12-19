@@ -161,11 +161,17 @@ export function useRowingSession(
         }
         try {
           await engine.start(session.tick().sessionMs, segmentTimings(plan));
-        } catch (error) {
-          // A start that failed part way may have the session active and the context running.
+        } catch (startError) {
+          // A start that failed part way may have the session active and the context running. It is
+          // stopped before the report, so a stop that fails too is named with the start, not over it.
           turnOffIfStillWanted();
-          report('Starting sound')(error);
-          await stopUnused(engine);
+          const failure = `Starting sound failed: ${describeError(startError)}`;
+          try {
+            await engine.stop();
+            setSoundError(failure);
+          } catch (stopError) {
+            setSoundError(`${failure}; stopping it also failed: ${describeError(stopError)}`);
+          }
           return;
         }
         if (!isStillWanted()) {

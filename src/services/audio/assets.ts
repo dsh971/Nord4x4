@@ -1,19 +1,3 @@
-/** Every sound's name: SOUND_FILES and every record built by `soundRecord` are checked against it. */
-export const SOUND_NAMES = [
-  'war-horn',
-  'end-gong',
-  'push-start-strike',
-  'hold-signal',
-  'drum-catch',
-  'drum-tap',
-  'ease-off-bell',
-  'sea-calm',
-  'crew-murmur',
-] as const;
-
-/** The name of one sound file in assets/audio. */
-export type SoundName = (typeof SOUND_NAMES)[number];
-
 /**
  * Every sound in assets/audio, bundled by Metro (see docs/design/sound-spec.md). The files are built
  * by docs/design/tools/build_sounds.py; a missing one fails the bundle and the Jest run.
@@ -28,7 +12,10 @@ export const SOUND_FILES = {
   'ease-off-bell': require('../../../assets/audio/ease-off-bell.wav') as number,
   'sea-calm': require('../../../assets/audio/sea-calm.m4a') as number,
   'crew-murmur': require('../../../assets/audio/crew-murmur.m4a') as number,
-} satisfies Record<SoundName, number>;
+};
+
+/** The name of one sound file in assets/audio; `SOUND_FILES` is the one list of them. */
+export type SoundName = keyof typeof SOUND_FILES;
 
 /** Builds a record with one value per sound; written out so the compiler checks that none is missing. */
 export function soundRecord<T>(valueFor: (name: SoundName) => T): Record<SoundName, T> {
@@ -42,6 +29,28 @@ export function soundRecord<T>(valueFor: (name: SoundName) => T): Record<SoundNa
     'ease-off-bell': valueFor('ease-off-bell'),
     'sea-calm': valueFor('sea-calm'),
     'crew-murmur': valueFor('crew-murmur'),
+  };
+}
+
+/**
+ * Builds a record from one promise per sound, once every promise has settled: on a failure the
+ * first one is thrown, and nothing is still running when the caller cleans up after it.
+ */
+export async function settledSoundRecord<T>(
+  valueFor: (name: SoundName) => Promise<T>,
+): Promise<Record<SoundName, T>> {
+  const pending = soundRecord(valueFor);
+  await Promise.allSettled(Object.values(pending));
+  return {
+    'war-horn': await pending['war-horn'],
+    'end-gong': await pending['end-gong'],
+    'push-start-strike': await pending['push-start-strike'],
+    'hold-signal': await pending['hold-signal'],
+    'drum-catch': await pending['drum-catch'],
+    'drum-tap': await pending['drum-tap'],
+    'ease-off-bell': await pending['ease-off-bell'],
+    'sea-calm': await pending['sea-calm'],
+    'crew-murmur': await pending['crew-murmur'],
   };
 }
 

@@ -9,12 +9,11 @@ import {
 import type { SessionEvent } from '../../domain/session/sessionMachine';
 import { isWorkSegment, type SegmentTiming } from '../../domain/session/sessionPlan';
 import { describeError } from '../../domain/errors/describeError';
-
 import {
   PLAYBACK_GAIN,
   SOUND_FILES,
-  SOUND_NAMES,
   SOUND_ONSET_MS,
+  settledSoundRecord,
   soundRecord,
   type SoundName,
 } from './assets';
@@ -56,11 +55,6 @@ function isWork(timing: SegmentTiming): boolean {
   return isWorkSegment(timing.segment.type);
 }
 
-/**
- * The rowing session's sound (first pass of U19): the sea bed throughout, the crew murmur in work
- * segments, the drum stroke by stroke, and every signal, each scheduled ahead on the audio clock.
- * Signals duck the rower's music by switching session options (KTD9, trial A).
- */
 /** Rethrows `error` once `cleanUp` has run; if that fails too, the error thrown names both. */
 async function cleanUpAndRethrow(
   error: unknown,
@@ -75,6 +69,11 @@ async function cleanUpAndRethrow(
   throw error;
 }
 
+/**
+ * The rowing session's sound (first pass of U19): the sea bed throughout, the crew murmur in work
+ * segments, the drum stroke by stroke, and every signal, each scheduled ahead on the audio clock.
+ * Signals duck the rower's music by switching session options (KTD9, trial A).
+ */
 export class AudioEngine {
   private readonly gains: Record<SoundName, GainNode>;
   private readonly crewFade: GainNode;
@@ -122,20 +121,9 @@ export class AudioEngine {
   static async load(): Promise<AudioEngine> {
     const context = new AudioContext();
     try {
-      const decoded = new Map(
-        await Promise.all(
-          SOUND_NAMES.map(
-            async (name) => [name, await context.decodeAudioData(SOUND_FILES[name])] as const,
-          ),
-        ),
+      const buffers = await settledSoundRecord((name) =>
+        context.decodeAudioData(SOUND_FILES[name]),
       );
-      const buffers = soundRecord((name) => {
-        const buffer = decoded.get(name);
-        if (buffer === undefined) {
-          throw new Error(`The sound ${name} was not decoded`);
-        }
-        return buffer;
-      });
       return new AudioEngine(context, buffers);
     } catch (error) {
       // Nothing else holds the context yet, so it is closed here or never.

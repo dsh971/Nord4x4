@@ -57,7 +57,9 @@ let changeApp: (state: AppStateStatus) => void = () => {};
 
 beforeEach(() => {
   // Only the screen's tick interval is faked, so a test runs its ticks without waiting on real time;
-  // promises, timeouts and both clocks behave as they do for real.
+  // promises, timeouts and both clocks behave as they do for real. `waitFor` and `findBy*` don't work
+  // here: the testing library sees real timeouts, so it polls with the faked interval, which never
+  // fires. Advance the ticks instead.
   jest.useFakeTimers({
     doNotFake: [
       'Date',
@@ -261,6 +263,18 @@ describe('useRowingSession when the sound fails', () => {
     await finishLoading();
     expect(engines[0]?.stop).toHaveBeenCalled();
     expect(result.current.soundError).toBe('Starting sound failed: session busy');
+  });
+
+  it('names the start failure first when stopping the failed engine fails too', async () => {
+    const { result } = await renderHook(() =>
+      useRowingSession(SLICE_PLAN, null, { clock: systemClock, isSoundOn: true }),
+    );
+    engines[0]?.start.mockRejectedValueOnce(new Error('session busy'));
+    engines[0]?.stop.mockRejectedValueOnce(new Error('context stuck'));
+    await finishLoading();
+    expect(result.current.soundError).toBe(
+      'Starting sound failed: session busy; stopping it also failed: context stuck',
+    );
   });
 
   it('says stopping failed, not loading, when an unused engine fails to stop', async () => {

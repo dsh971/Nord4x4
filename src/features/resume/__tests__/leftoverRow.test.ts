@@ -57,6 +57,23 @@ describe('a row a killed app left (U8)', () => {
     });
   });
 
+  it('reports a paused checkpoint saved without its pause reason as unreadable, so it can be discarded', async () => {
+    const { db } = await withLeftover();
+    const beforeReasons = JSON.stringify({
+      version: 1,
+      phase: 'paused',
+      sessionMs: 12 * MINUTE,
+      emittedThroughMs: 12 * MINUTE,
+      savedAtWallMs: STARTED_AT_MS + 12 * MINUTE,
+    });
+    db.update(checkpoint).set({ checkpointJson: beforeReasons }).run();
+
+    expect(readLeftover(db, SLICE_PLAN)).toEqual({
+      kind: 'unreadable',
+      message: expect.stringMatching(/pauseReason must be/),
+    });
+  });
+
   it("keeps a checkpoint past the end of its plan, which can't be picked up but still reads", async () => {
     const { db } = await withLeftover();
     const lengthMs = plannedLengthMs(SLICE_PLAN) ?? 0;

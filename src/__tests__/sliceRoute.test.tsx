@@ -62,6 +62,7 @@ describe('the slice route saving its rows (M2a′)', () => {
       checkpoint: {
         version: 1,
         phase: 'paused',
+        pauseReason: 'longPress',
         sessionMs: 90_000,
         emittedThroughMs: 90_000,
         savedAtWallMs: 1_765_800_090_000,
@@ -86,6 +87,7 @@ describe('the slice route saving its rows (M2a′)', () => {
       checkpoint: {
         version: 1,
         phase: 'paused',
+        pauseReason: 'longPress',
         sessionMs: 99 * 60_000,
         emittedThroughMs: 0,
         savedAtWallMs: 1_765_800_000_000,

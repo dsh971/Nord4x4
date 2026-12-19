@@ -1,12 +1,12 @@
 import { parseCheckpoint } from '../checkpoint';
 import { ManualClock } from '../clock';
-import { createSessionMachine, restoreSessionMachine } from '../sessionMachine';
+import { createSessionMachine, restoreSessionMachine, type PauseReason } from '../sessionMachine';
 import { describeEvent, fourByFourPlan, MINUTE, SECOND } from './fixtures';
 
 const WALL_SAVED_MS = 1_800_000_000_000;
 
 /** A machine `sessionMs` into a 4×4 row, and its checkpoint as it would come back from storage. */
-function checkpointAt(sessionMs: number, options: { isPaused?: boolean } = {}) {
+function checkpointAt(sessionMs: number, options: { pausedBy?: PauseReason } = {}) {
   const clock = new ManualClock();
   const machine = createSessionMachine(fourByFourPlan(), clock);
   machine.startNow();
@@ -14,8 +14,8 @@ function checkpointAt(sessionMs: number, options: { isPaused?: boolean } = {}) {
     clock.advanceBy(SECOND);
     machine.advance();
   }
-  if (options.isPaused) {
-    machine.pause('longPress');
+  if (options.pausedBy !== undefined) {
+    machine.pause(options.pausedBy);
   }
   const saved = machine.toCheckpoint(WALL_SAVED_MS);
   return parseCheckpoint(JSON.parse(JSON.stringify(saved)));
@@ -64,7 +64,7 @@ describe('restoreSessionMachine', () => {
   });
 
   it('keeps a paused session paused, without counting the time away', () => {
-    const checkpoint = checkpointAt(11 * MINUTE, { isPaused: true });
+    const checkpoint = checkpointAt(11 * MINUTE, { pausedBy: 'longPress' });
     const machine = restoreSessionMachine({
       plan: fourByFourPlan(),
       clock: new ManualClock(),
@@ -74,6 +74,22 @@ describe('restoreSessionMachine', () => {
 
     expect(machine.snapshot()).toMatchObject({ phase: 'paused', sessionElapsedMs: 11 * MINUTE });
     expect(machine.resume().map(describeEvent)).toEqual(['11:00 resumed']);
+  });
+
+  it('keeps what paused the row, and drops it once the row resumes', () => {
+    const checkpoint = checkpointAt(11 * MINUTE, { pausedBy: 'interruption' });
+    expect(checkpoint).toMatchObject({ phase: 'paused', pauseReason: 'interruption' });
+    const machine = restoreSessionMachine({
+      plan: fourByFourPlan(),
+      clock: new ManualClock(),
+      checkpoint,
+      wallNowMs: WALL_SAVED_MS + MINUTE,
+    });
+
+    expect(machine.snapshot()).toMatchObject({ phase: 'paused', pauseReason: 'interruption' });
+    machine.resume();
+    expect(machine.snapshot()).not.toHaveProperty('pauseReason');
+    expect(machine.toCheckpoint(WALL_SAVED_MS)).not.toHaveProperty('pauseReason');
   });
 
   it('ignores a wall clock that went backwards rather than rewinding the row', () => {
@@ -133,5 +149,14 @@ describe('parseCheckpoint', () => {
         savedAtWallMs: 0,
       }),
     ).toThrow(/sessionMs/);
+  });
+
+  it('rejects a paused checkpoint saved before the pause reason was kept, rather than guessing one', () => {
+    const times = { version: 1, sessionMs: 0, emittedThroughMs: 0, savedAtWallMs: 0 };
+    expect(() => parseCheckpoint({ ...times, phase: 'paused' })).toThrow(/pauseReason/);
+    expect(() => parseCheckpoint({ ...times, phase: 'paused', pauseReason: 'nap' })).toThrow(
+      /pauseReason/,
+    );
+    expect(parseCheckpoint({ ...times, phase: 'rowing' })).toEqual({ ...times, phase: 'rowing' });
   });
 });

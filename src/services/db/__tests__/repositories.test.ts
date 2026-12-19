@@ -70,6 +70,7 @@ function samplesEverySecond(count: number) {
 const CHECKPOINT: SessionCheckpoint = {
   version: 1,
   phase: 'paused',
+  pauseReason: 'longPress',
   sessionMs: 754_000,
   emittedThroughMs: 750_000,
   savedAtWallMs: STARTED_AT_MS + 754_000,

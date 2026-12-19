@@ -72,7 +72,7 @@ export function RowingScreen({
           {view.phase === 'paused' && view.gauge ? (
             <PauseSheet
               gauge={view.gauge}
-              reason={view.pauseReason ?? 'longPress'}
+              reason={view.pauseReason}
               onResume={resume}
               onEndSession={endSession}
             />

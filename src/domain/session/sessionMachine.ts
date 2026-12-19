@@ -1,5 +1,6 @@
 import type { SessionCheckpoint } from './checkpoint';
 import type { MonotonicClock } from './clock';
+import type { PauseReason } from './pauseReason';
 import {
   isWorkSegment,
   plannedLengthMs,
@@ -13,8 +14,12 @@ import { summarizeSession, type SessionSummary } from './summary';
 /** Where a session is: Get seated, rowing, paused, or one of its two endings. */
 export type SessionPhase = 'getSeated' | 'rowing' | 'paused' | 'complete' | 'partlyRowed';
 
-/** What paused the row: the rower's long press, or iOS taking the audio (a call, Siri). */
-export type PauseReason = 'longPress' | 'interruption';
+export type { PauseReason } from './pauseReason';
+
+/** A session's phase, and while paused, what paused it: a paused session always has a reason. */
+export type SessionStatus =
+  | { readonly phase: Exclude<SessionPhase, 'paused'> }
+  | { readonly phase: 'paused'; readonly pauseReason: PauseReason };
 
 /** A cue tied to a push or a pickup, carrying that segment's index. */
 export type WorkCueKind =
@@ -42,8 +47,7 @@ export type SessionEvent =
   | { readonly type: 'sessionEndedEarly'; readonly summary: SessionSummary; readonly atMs: number };
 
 /** What the gauge shows right now. Remaining times are null for Row freely, which counts up (R52). */
-export type SessionSnapshot = {
-  readonly phase: SessionPhase;
+export type SessionSnapshot = SessionStatus & {
   readonly getSeatedRemainingMs: number;
   readonly sessionElapsedMs: number;
   readonly sessionRemainingMs: number | null;
@@ -142,7 +146,7 @@ const HOLD_EFFORT_AFTER_MS = 90_000;
 /** Starts a session at Get seated, timed by `clock`; throws if the plan can't be rowed. */
 export function createSessionMachine(plan: SessionPlan, clock: MonotonicClock): SessionMachine {
   return new SessionMachine(plan, clock, {
-    phase: 'getSeated',
+    status: { phase: 'getSeated' },
     anchorMs: clock.nowMs() + plan.getSeatedHoldMs,
     pausedAtMs: 0,
     emittedThroughMs: -Infinity,
@@ -178,7 +182,10 @@ export function restoreSessionMachine(options: {
   const sessionMs =
     checkpoint.phase === 'rowing' ? checkpoint.sessionMs + awayMs : checkpoint.sessionMs;
   return new SessionMachine(plan, clock, {
-    phase: checkpoint.phase,
+    status:
+      checkpoint.phase === 'paused'
+        ? { phase: 'paused', pauseReason: checkpoint.pauseReason }
+        : { phase: 'rowing' },
     anchorMs: clock.nowMs() - sessionMs,
     pausedAtMs: checkpoint.sessionMs,
     emittedThroughMs: checkpoint.emittedThroughMs,
@@ -186,7 +193,7 @@ export function restoreSessionMachine(options: {
 }
 
 type MachineState = {
-  phase: SessionPhase;
+  status: SessionStatus;
   /** The monotonic time at which session time was 0; moved forward by each pause. */
   anchorMs: number;
   /** Session time when the row was paused or ended early. */
@@ -204,7 +211,7 @@ export class SessionMachine {
   /** Every segment boundary and cue, sorted by time; `cursor` is the next one not yet emitted. */
   private readonly timeline: readonly SessionEvent[];
   private cursor: number;
-  private phase: SessionPhase;
+  private status: SessionStatus;
   private anchorMs: number;
   private pausedAtMs: number;
 
@@ -221,14 +228,14 @@ export class SessionMachine {
     if (this.cursor === -1) {
       this.cursor = this.timeline.length;
     }
-    this.phase = state.phase;
+    this.status = state.status;
     this.anchorMs = state.anchorMs;
     this.pausedAtMs = state.pausedAtMs;
   }
 
   /** Emits every event due by now, in order. Cues more than 2 s late are dropped; boundaries never are. */
   advance(): SessionEvent[] {
-    if (this.phase !== 'getSeated' && this.phase !== 'rowing') {
+    if (this.status.phase !== 'getSeated' && this.status.phase !== 'rowing') {
       return [];
     }
     const nowMs = this.sessionNowMs();
@@ -239,14 +246,14 @@ export class SessionMachine {
       event = this.timeline[this.cursor]
     ) {
       this.cursor += 1;
-      if (event.atMs >= 0 && this.phase === 'getSeated') {
-        this.phase = 'rowing';
+      if (event.atMs >= 0 && this.status.phase === 'getSeated') {
+        this.status = { phase: 'rowing' };
       }
       if (event.type === 'cueDue' && nowMs - event.atMs > STALE_CUE_MS) {
         continue;
       }
       if (event.type === 'sessionCompleted') {
-        this.phase = 'complete';
+        this.status = { phase: 'complete' };
       }
       due.push(event);
     }
@@ -267,11 +274,11 @@ export class SessionMachine {
     this.requirePhase('rowing', 'pause');
     const due = this.advance();
     // The session may have just reached its end; there is nothing left to pause.
-    if (this.phase !== 'rowing') {
+    if (this.status.phase !== 'rowing') {
       return due;
     }
     this.pausedAtMs = this.sessionNowMs();
-    this.phase = 'paused';
+    this.status = { phase: 'paused', pauseReason: reason };
     return [...due, { type: 'paused', reason, atMs: this.pausedAtMs }];
   }
 
@@ -279,21 +286,21 @@ export class SessionMachine {
   resume(): SessionEvent[] {
     this.requirePhase('paused', 'resume');
     this.anchorMs = this.clock.nowMs() - this.pausedAtMs;
-    this.phase = 'rowing';
+    this.status = { phase: 'rowing' };
     return [{ type: 'resumed', atMs: this.pausedAtMs }];
   }
 
   /** Ends a paused row early as Partly rowed (R54); the session never completes after this. */
   endSession(): SessionEvent[] {
     this.requirePhase('paused', 'end the session');
-    this.phase = 'partlyRowed';
+    this.status = { phase: 'partlyRowed' };
     const summary = summarizeSession(this.plan, this.pausedAtMs, 'partlyRowed');
     return [{ type: 'sessionEndedEarly', summary, atMs: this.pausedAtMs }];
   }
 
   /** The cues due within `horizonMs`, so audio can schedule them ahead; none while paused. */
   upcomingCues(horizonMs: number): SessionEvent[] {
-    if (this.phase !== 'getSeated' && this.phase !== 'rowing') {
+    if (this.status.phase !== 'getSeated' && this.status.phase !== 'rowing') {
       return [];
     }
     const nowMs = this.sessionNowMs();
@@ -317,7 +324,7 @@ export class SessionMachine {
         : (this.timings.find((candidate) => candidate.endMs === null || nowMs < candidate.endMs) ??
           this.timings.at(-1));
     return {
-      phase: this.phase,
+      ...this.status,
       getSeatedRemainingMs: Math.max(0, -nowMs),
       sessionElapsedMs: rowedMs,
       sessionRemainingMs: this.lengthMs === null ? null : Math.max(0, this.lengthMs - rowedMs),
@@ -329,26 +336,28 @@ export class SessionMachine {
 
   /** Monotonic time since session time was 0, pauses included; null during Get seated. */
   msSinceStart(): number | null {
-    return this.phase === 'getSeated' ? null : this.clock.nowMs() - this.anchorMs;
+    return this.status.phase === 'getSeated' ? null : this.clock.nowMs() - this.anchorMs;
   }
 
   /** The state to save every 10 s (KTD4), or null when there is no row in progress to resume. */
   toCheckpoint(wallNowMs: number): SessionCheckpoint | null {
     const lastEmitted = this.timeline[this.cursor - 1];
-    if ((this.phase !== 'rowing' && this.phase !== 'paused') || !lastEmitted) {
+    if ((this.status.phase !== 'rowing' && this.status.phase !== 'paused') || !lastEmitted) {
       return null;
     }
-    return {
+    const times = {
       version: 1,
-      phase: this.phase,
       sessionMs: this.sessionNowMs(),
       emittedThroughMs: lastEmitted.atMs,
       savedAtWallMs: wallNowMs,
-    };
+    } as const;
+    return this.status.phase === 'paused'
+      ? { ...times, phase: 'paused', pauseReason: this.status.pauseReason }
+      : { ...times, phase: 'rowing' };
   }
 
   private sessionNowMs(): number {
-    switch (this.phase) {
+    switch (this.status.phase) {
       case 'getSeated':
       case 'rowing':
         return Math.min(this.clock.nowMs() - this.anchorMs, this.lengthMs ?? Infinity);
@@ -361,8 +370,8 @@ export class SessionMachine {
   }
 
   private requirePhase(expected: SessionPhase, action: string): void {
-    if (this.phase !== expected) {
-      throw new Error(`Can only ${action} while ${expected}; the session is ${this.phase}`);
+    if (this.status.phase !== expected) {
+      throw new Error(`Can only ${action} while ${expected}; the session is ${this.status.phase}`);
     }
   }
 }

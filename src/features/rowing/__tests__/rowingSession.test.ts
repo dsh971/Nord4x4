@@ -2,6 +2,7 @@ import { SLICE_PLAN } from '../../../content/slicePlan';
 import { FAKE_MAX_HEART_RATE, fakeHeartRate } from '../../../dev/fakeHeartTrace';
 import { HR_SLICE, MINUTE, PUSH_2_STARTS, SECOND } from '../../../dev/rowingStates/sliceMoments';
 import { rowFreelyPlan } from '../../../domain/session/__tests__/fixtures';
+import { parseCheckpoint } from '../../../domain/session/checkpoint';
 import { ManualClock } from '../../../domain/session/clock';
 import { segmentTimings } from '../../../domain/session/sessionPlan';
 import type { SessionView } from '../../../services/audio/audioEngine';
@@ -218,6 +219,26 @@ describe('RowingSession', () => {
     const ended = session.tick();
     expect(ended.phase).toBe('partlyRowed');
     expect(ended.summary?.outcome).toBe('partlyRowed');
+  });
+
+  it('picks a row up paused with the reason it paused for, through a saved checkpoint, and clears it on resume (U8)', () => {
+    const clock = new ManualClock();
+    const paused = new RowingSession(SLICE_PLAN, clock, null);
+    paused.startNow();
+    rowTo(paused, clock, 0, 4 * MINUTE);
+    paused.pause('interruption');
+    const saved = paused.checkpoint(1_000_000);
+    if (saved === null) throw new Error('No checkpoint while paused');
+
+    // Through the same JSON a killed app leaves in the database.
+    const session = new RowingSession(SLICE_PLAN, new ManualClock(), null, {
+      checkpoint: parseCheckpoint(JSON.parse(JSON.stringify(saved))),
+      wallNowMs: 1_000_000 + MINUTE,
+    });
+
+    expect(session.tick()).toMatchObject({ phase: 'paused', pauseReason: 'interruption' });
+    session.resume();
+    expect(session.tick()).not.toHaveProperty('pauseReason');
   });
 
   it('picks a killed row up from its checkpoint, counting the time away as rowing (U8)', () => {

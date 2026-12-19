@@ -1,3 +1,5 @@
+import { isPauseReason, type PauseReason } from './pauseReason';
+
 /**
  * A rowing session's state as saved every 10 s (KTD4), so a killed app can pick the row up again.
  * Times are on the session's timeline, except `savedAtWallMs`, which is wall-clock time: the
@@ -6,12 +8,13 @@
  */
 export type SessionCheckpoint = {
   readonly version: 1;
-  readonly phase: 'rowing' | 'paused';
   readonly sessionMs: number;
   /** The latest event time already emitted, so a restore doesn't emit it again. */
   readonly emittedThroughMs: number;
   readonly savedAtWallMs: number;
-};
+} & (
+  { readonly phase: 'rowing' } | { readonly phase: 'paused'; readonly pauseReason: PauseReason }
+);
 
 /** Reads a checkpoint back from storage; throws if the value isn't a version-1 checkpoint. */
 export function parseCheckpoint(value: unknown): SessionCheckpoint {
@@ -28,13 +31,21 @@ export function parseCheckpoint(value: unknown): SessionCheckpoint {
       `A checkpoint phase must be "rowing" or "paused"; got ${JSON.stringify(phase)}`,
     );
   }
-  return {
-    version: 1,
-    phase,
+  const times = {
     sessionMs: readFiniteNumber(fields, 'sessionMs'),
     emittedThroughMs: readFiniteNumber(fields, 'emittedThroughMs'),
     savedAtWallMs: readFiniteNumber(fields, 'savedAtWallMs'),
   };
+  if (phase === 'rowing') {
+    return { version: 1, phase, ...times };
+  }
+  // Checkpoints saved before the reason was kept are dev-only; a guessed reason would show the wrong pause sheet.
+  if (!isPauseReason(fields.pauseReason)) {
+    throw new Error(
+      `A paused checkpoint's pauseReason must be "longPress" or "interruption"; got ${JSON.stringify(fields.pauseReason)}`,
+    );
+  }
+  return { version: 1, phase, pauseReason: fields.pauseReason, ...times };
 }
 
 function readFiniteNumber(fields: Record<string, unknown>, name: string): number {

@@ -204,6 +204,7 @@ describe('recording a row (U8, KTD4)', () => {
         checkpoint: {
           version: 1,
           phase: 'paused',
+          pauseReason: 'longPress',
           sessionMs: 29 * MINUTE,
           emittedThroughMs: 27 * MINUTE,
           savedAtWallMs: WALL_START_MS - MINUTE,

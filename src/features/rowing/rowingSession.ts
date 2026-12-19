@@ -11,7 +11,8 @@ import {
   type PauseReason,
   type SessionEvent,
   type SessionMachine,
-  type SessionPhase,
+  type SessionSnapshot,
+  type SessionStatus,
 } from '../../domain/session/sessionMachine';
 import {
   pushPositionAt,
@@ -38,10 +39,8 @@ export type HeartFeed = {
   readonly isMaxEstimated: boolean;
 };
 
-/** Everything the rowing screen draws for one tick. */
-export type RowingView = {
-  readonly phase: SessionPhase;
-  readonly pauseReason: PauseReason | null;
+/** Everything the rowing screen draws for one tick; a paused view carries what paused it. */
+export type RowingView = SessionStatus & {
   /** Session time: negative during Get seated. */
   readonly sessionMs: number;
   readonly getSeatedRemainingMs: number;
@@ -73,6 +72,13 @@ function warningBannerAt(timings: readonly SegmentTiming[], sessionMs: number): 
     : WARNING_BANNERS[work.segment.type === 'push' ? 'push' : 'pickup'];
 }
 
+/** The snapshot's phase, and its pause reason while paused, without the times. */
+function statusOf(snapshot: SessionSnapshot): SessionStatus {
+  return snapshot.phase === 'paused'
+    ? { phase: 'paused', pauseReason: snapshot.pauseReason }
+    : { phase: snapshot.phase };
+}
+
 /**
  * One row of a session plan, tick by tick (U7): the session machine keeps time (KTD5), and each tick
  * turns its events into banners, its snapshot into the gauge, heart readings into the ease-off (R36),
@@ -83,7 +89,6 @@ export class RowingSession {
   private readonly timings: readonly SegmentTiming[];
   private sound: SessionSoundCues | null = null;
   private banner: { readonly banner: Banner; readonly untilMs: number } | null = null;
-  private pauseReason: PauseReason | null = null;
   private summary: SessionSummary | null = null;
   private easeOff: EaseOffState = INITIAL_EASE_OFF;
   private heart: HeartInput | null = null;
@@ -144,8 +149,7 @@ export class RowingSession {
       });
     }
     return {
-      phase: snapshot.phase,
-      pauseReason: this.pauseReason,
+      ...statusOf(snapshot),
       sessionMs,
       getSeatedRemainingMs: snapshot.getSeatedRemainingMs,
       sessionRemainingMs: snapshot.sessionRemainingMs,
@@ -185,18 +189,14 @@ export class RowingSession {
           }
           break;
         }
-        case 'paused':
-          this.pauseReason = event.reason;
-          break;
-        case 'resumed':
-          this.pauseReason = null;
-          break;
         case 'sessionCompleted':
         case 'sessionEndedEarly':
           this.summary = event.summary;
           break;
         case 'segmentStarted':
         case 'segmentEnded':
+        case 'paused':
+        case 'resumed':
           break;
       }
     }

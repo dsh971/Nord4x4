@@ -1,13 +1,10 @@
 import { SLICE_PLAN } from '../../../content/slicePlan';
-import { segmentTimings } from '../../../domain/session/sessionPlan';
 import { stillRowingNotice, workWarningsFrom } from '../workWarnings';
 import { MINUTE, SECOND } from '../../../domain/time';
 
-const timings = segmentTimings(SLICE_PLAN);
-
 describe('workWarningsFrom', () => {
   it('lists every push and pickup still to come, 13 s ahead of each, in order', () => {
-    const warnings = workWarningsFrom(timings, 4 * MINUTE + 40 * SECOND);
+    const warnings = workWarningsFrom(SLICE_PLAN, 4 * MINUTE + 40 * SECOND);
     expect(warnings).toEqual([
       {
         id: 'pickup-1',
@@ -48,7 +45,7 @@ describe('workWarningsFrom', () => {
   });
 
   it('skips a warning due in under a second', () => {
-    const warnings = workWarningsFrom(timings, 4 * MINUTE + 46_500);
+    const warnings = workWarningsFrom(SLICE_PLAN, 4 * MINUTE + 46_500);
     expect(warnings[0]).toEqual({
       id: 'pickup-2',
       secondsFromNow: 120.5,
@@ -59,14 +56,14 @@ describe('workWarningsFrom', () => {
   });
 
   it('counts from a negative session time during Get seated, since the row starts by itself', () => {
-    expect(workWarningsFrom(timings, -15 * SECOND)[0]).toMatchObject({
+    expect(workWarningsFrom(SLICE_PLAN, -15 * SECOND)[0]).toMatchObject({
       id: 'pickup-1',
       secondsFromNow: 302,
     });
   });
 
   it('has nothing to warn of in the cool-down', () => {
-    expect(workWarningsFrom(timings, 26 * MINUTE)).toEqual([]);
+    expect(workWarningsFrom(SLICE_PLAN, 26 * MINUTE)).toEqual([]);
   });
 });
 

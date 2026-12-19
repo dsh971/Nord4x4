@@ -98,7 +98,7 @@ export function GetSeated({
   const isPortrait = useIsPortrait();
   const isCountingIn = remainingMs <= COUNT_IN_MS;
   const stopLine = isHardSession ? (
-    <Text variant="bodyStrong" style={styles.stopLine} testID="stop-line">
+    <Text variant="bodyLargeStrong" testID="stop-line">
       {STOP_LINE}
     </Text>
   ) : null;
@@ -197,6 +197,5 @@ const styles = StyleSheet.create({
     lineHeight: COUNT_IN_LINE_HEIGHT,
     marginVertical: (typography.gaugeTime.lineHeight - COUNT_IN_LINE_HEIGHT) / 2,
   },
-  stopLine: { fontSize: 17, lineHeight: 24 },
   button: { alignSelf: 'flex-start', marginTop: space.xs },
 });

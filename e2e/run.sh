@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 APP_ID=com.dsh971.nor4x4 # app.config.ts ios.bundleIdentifier
 flow="e2e/${1:?usage: e2e/run.sh <flow name>}.yaml"
 
-export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+# A JAVA_HOME already set wins, for a JDK installed some other way.
+export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
 [[ -x "$JAVA_HOME/bin/java" ]] || { echo "Maestro needs Java at $JAVA_HOME (brew install openjdk@21)" >&2; exit 1; }
 [[ -f "$flow" ]] || { echo "No flow at $flow" >&2; exit 1; }
 booted=$(xcrun simctl list devices booted | grep -c Booted)

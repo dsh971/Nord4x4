@@ -1,7 +1,9 @@
 import { Link, router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { SLICE_PLAN } from '../src/content/slicePlan';
+import { Text } from '../src/design/components/Text';
+import { colors } from '../src/design/tokens';
 import { SLICE_PATH } from '../src/dev/sliceRecording';
 import { isTestMode } from '../src/dev/testMode';
 import { LeftoverRowOffer } from '../src/features/resume/LeftoverRowOffer';
@@ -21,8 +23,12 @@ export default function Index() {
           onPickUp={() => router.push('/session/slice?resume=1')}
         />
       ) : null}
-      <Text style={styles.title}>Nor4x4</Text>
-      {__DEV__ && isTestMode ? <Text style={styles.note}>Test mode</Text> : null}
+      <Text variant="headline">Nor4x4</Text>
+      {__DEV__ && isTestMode ? (
+        <Text variant="caption" color="textMuted">
+          Test mode
+        </Text>
+      ) : null}
       {__DEV__ ? (
         <>
           <Link href="/session/slice" style={styles.link}>
@@ -54,13 +60,11 @@ export default function Index() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  title: { fontSize: 34, color: '#1C1B1A' },
-  note: { fontSize: 13, color: '#6E6962' },
   link: {
     marginTop: 24,
     padding: 12,
     fontSize: 15,
-    color: '#1C1B1A',
+    color: colors.textPrimary,
     textDecorationLine: 'underline',
   },
 });

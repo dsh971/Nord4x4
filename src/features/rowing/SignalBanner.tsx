@@ -24,7 +24,7 @@ export function SignalBanner({ banner }: { banner: Banner }) {
     <View accessible accessibilityRole="alert" accessibilityLabel={banner.text} style={styles.card}>
       <View style={styles.accent} />
       <MaxFontScale.Provider value={BANNER_MAX_FONT_SCALE}>
-        <Text variant="headlineStrong" style={styles.text}>
+        <Text variant="banner" style={styles.text}>
           {banner.text}
         </Text>
       </MaxFontScale.Provider>
@@ -45,8 +45,6 @@ const styles = StyleSheet.create({
   accent: { alignSelf: 'stretch', width: 6, backgroundColor: colors.push },
   text: {
     flexShrink: 1,
-    fontSize: 56,
-    lineHeight: 64,
     paddingVertical: space.lg,
     paddingHorizontal: space.xl,
   },

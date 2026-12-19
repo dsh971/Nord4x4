@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '../../design/components/Button';
@@ -55,11 +55,7 @@ export function LeftoverRowOffer({
   };
 
   if (migrations.kind === 'failed') {
-    return (
-      <Card eyebrow="The app's data couldn't be opened" body={migrations.error.message}>
-        {null}
-      </Card>
-    );
+    return <Card eyebrow="The app's data couldn't be opened" body={migrations.error.message} />;
   }
   if (leftover.kind === 'unreadable') {
     return (
@@ -126,7 +122,7 @@ function Card({
   eyebrow: string;
   body: string;
   error?: string | null;
-  children: React.ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <View style={styles.card}>

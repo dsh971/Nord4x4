@@ -7,14 +7,11 @@ import type { FrameStats } from '../useFrameRate';
 import { ShaderCheck } from './ShaderCheck';
 import { SpikeAudio, type DuckedCue, type DuckRelease } from './spikeAudio';
 import { assessSuspension, type SuspensionVerdict } from './suspension';
+import { describeError } from '../../domain/errors/describeError';
 
 const DUCK_CUE_COUNT = 20;
 const DUCK_INTERVAL_MS = 6_000;
 const TICK_INTERVAL_MS = 1_000;
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function clockTime(): string {
   return new Date().toLocaleTimeString();

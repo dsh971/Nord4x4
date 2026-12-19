@@ -17,16 +17,13 @@ import { colors, space } from '../../design/tokens';
 import { AudioEngine } from '../../services/audio/audioEngine';
 import { LOOKAHEAD_MS } from '../../services/audio/drumSchedule';
 import { MINUTE } from '../../domain/time';
+import { describeError } from '../../domain/errors/describeError';
 
 const TICK_MS = 100;
 const TIMINGS = segmentTimings(SLICE_PLAN);
 const FIRST_PUSH = TIMINGS.find((timing) => timing.segment.type === 'push');
 
 type Readout = { sessionMs: number; segment: string; isPaused: boolean };
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function formatSessionTime(ms: number): string {
   const sign = ms < 0 ? '−' : '';
@@ -63,6 +60,8 @@ export function AudioCheckScreen() {
   const engineRef = useRef<AudioEngine | null>(null);
   const machineRef = useRef<SessionMachine | null>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Counts starts, so a start that finishes after a newer one, or after the screen closed, starts no timer.
+  const startCountRef = useRef(0);
   const [durations, setDurations] = useState<string>('Loading sounds…');
   const [readout, setReadout] = useState<Readout | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +83,7 @@ export function AudioCheckScreen() {
       .catch((caught: unknown) => setError(`Loading failed: ${describeError(caught)}`));
     return () => {
       isCancelled = true;
+      startCountRef.current += 1;
       if (tickRef.current !== null) {
         clearInterval(tickRef.current);
       }
@@ -122,9 +122,14 @@ export function AudioCheckScreen() {
         clearInterval(tickRef.current);
       }
       machineRef.current = machine;
+      startCountRef.current += 1;
+      const startNumber = startCountRef.current;
       engine
         .start(sessionTimeOf(machine), TIMINGS)
         .then(() => {
+          if (startNumber !== startCountRef.current) {
+            return;
+          }
           tickRef.current = setInterval(tick, TICK_MS);
         })
         .catch((caught: unknown) => setError(`Start failed: ${describeError(caught)}`));

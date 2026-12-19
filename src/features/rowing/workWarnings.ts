@@ -1,5 +1,5 @@
 import { warningStartsAtMs } from '../../domain/session/sessionMachine';
-import type { SegmentTiming } from '../../domain/session/sessionPlan';
+import { segmentTimings, workPositionAt, type SessionPlan } from '../../domain/session/sessionPlan';
 import type { WarningNotification } from '../../services/notifications/warningNotifications';
 import { WARNING_BANNERS } from './banners';
 import { sessionLeftLabel } from './gaugeModel';
@@ -7,18 +7,16 @@ import { sessionLeftLabel } from './gaugeModel';
 // A notification due sooner than this would arrive after the warning has passed.
 const MIN_LEAD_MS = 1_000;
 
-/** Every push and pickup warning still to come at `sessionMs`, in order, for a rower who has left the app (R43). */
-export function workWarningsFrom(
-  timings: readonly SegmentTiming[],
-  sessionMs: number,
-): WarningNotification[] {
+/** Every push and pickup warning of `plan` still to come at `sessionMs`, in order, for a rower who has left the app (R43). */
+export function workWarningsFrom(plan: SessionPlan, sessionMs: number): WarningNotification[] {
   const warnings: WarningNotification[] = [];
-  const counts = { push: 0, pickup: 0 };
-  for (const { segment, startMs } of timings) {
-    if (segment.type !== 'push' && segment.type !== 'pickup') {
+  for (const [index, { startMs }] of segmentTimings(plan).entries()) {
+    // Numbered as the gauge numbers them, so "Push 2" here is "Push 2 of 3" there.
+    const work = workPositionAt(plan, index);
+    if (work === null) {
       continue;
     }
-    counts[segment.type] += 1;
+    const number = work.index + 1;
     const warnAtMs = warningStartsAtMs(startMs);
     const leadMs = warnAtMs - sessionMs;
     if (leadMs < MIN_LEAD_MS) {
@@ -26,13 +24,13 @@ export function workWarningsFrom(
     }
     const leadSeconds = (startMs - warnAtMs) / 1000;
     warnings.push({
-      id: `${segment.type}-${counts[segment.type]}`,
+      id: `${work.kind}-${number}`,
       secondsFromNow: leadMs / 1000,
-      title: WARNING_BANNERS[segment.type].text,
+      title: WARNING_BANNERS[work.kind].text,
       sound: 'warHorn',
       body:
-        segment.type === 'push'
-          ? `Push ${counts.push} starts in ${leadSeconds} s`
+        work.kind === 'push'
+          ? `Push ${number} starts in ${leadSeconds} s`
           : `Pickup starts in ${leadSeconds} s`,
     });
   }

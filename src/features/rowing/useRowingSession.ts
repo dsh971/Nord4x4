@@ -203,10 +203,7 @@ export function useRowingSession(
         const left = session.tick();
         if (isRowGoingOn(left.phase)) {
           void scheduleWarnings(
-            [
-              stillRowingNotice(left.sessionRemainingMs),
-              ...workWarningsFrom(segmentTimings(plan), left.sessionMs),
-            ],
+            [stillRowingNotice(left.sessionRemainingMs), ...workWarningsFrom(plan, left.sessionMs)],
             leftAtWallMs,
           );
         }

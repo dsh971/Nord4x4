@@ -31,6 +31,7 @@ export class ScriptedPlayback<Reading extends { readonly atMs: number }> {
     this.nextIndex = 0;
   }
 
+  /** Stops sending readings; `start` can begin the script again. */
   stop(): void {
     this.listener = null;
   }

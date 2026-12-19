@@ -1,6 +1,6 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import { OtherAudioModuleEvents } from './OtherAudio.types';
+import type { OtherAudioModuleEvents } from './OtherAudio.types';
 
 declare class OtherAudioModule extends NativeModule<OtherAudioModuleEvents> {
   /** Reads iOS's hint that another app's audio is playing (`secondaryAudioShouldBeSilencedHint`). */

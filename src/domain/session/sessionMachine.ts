@@ -67,6 +67,8 @@ export function sessionClockMs(snapshot: SessionSnapshot): number {
 export const STALE_CUE_MS = 2_000;
 /** How many drum beats count the rower in at the end of Get seated (R23). */
 export const COUNT_IN_BEATS = 5;
+/** The count-in's beats are a second apart, the last one a second before the row starts. */
+const COUNT_IN_BEAT_MS = 1_000;
 /** How long before a push or pickup its warning shows (R40; 10 s until G6e moved it 3 s earlier). */
 export const WARNING_LEAD_MS = 13_000;
 /** How long before the start the warning banner leaves, so the start banner arrives on a clear screen (G6e). */
@@ -141,6 +143,8 @@ export function warningBannerWorkAt(
     (timing) => isWorkSegment(timing.segment.type) && isWarningBannerUp(timing.startMs, sessionMs),
   );
 }
+
+/** How far into a push in effort mode the "hold this effort" cue comes; shorter pushes get none. */
 const HOLD_EFFORT_AFTER_MS = 90_000;
 
 /** Starts a session at Get seated, timed by `clock`; throws if the plan can't be rowed. */
@@ -383,8 +387,12 @@ function buildTimeline(
 ): SessionEvent[] {
   const events: SessionEvent[] = [];
   for (let count = COUNT_IN_BEATS; count >= 1; count -= 1) {
-    if (count * 1000 <= plan.getSeatedHoldMs) {
-      events.push({ type: 'cueDue', cue: { kind: 'countIn', count }, atMs: -count * 1000 });
+    if (count * COUNT_IN_BEAT_MS <= plan.getSeatedHoldMs) {
+      events.push({
+        type: 'cueDue',
+        cue: { kind: 'countIn', count },
+        atMs: -count * COUNT_IN_BEAT_MS,
+      });
     }
   }
   timings.forEach(({ segment, startMs, endMs }, segmentIndex) => {

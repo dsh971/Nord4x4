@@ -1,3 +1,4 @@
+import type { WorkSegmentType } from '../../domain/session/sessionPlan';
 import type { SignalKind } from '../../services/audio/signalSounds';
 
 /** A signal's banner: about 3 s of text, readable at 1 m, shown as its sound plays (R40). */
@@ -25,7 +26,7 @@ export const SIGNAL_BANNERS: Record<SignalKind, Banner | null> = {
  * it is up when the horn calls at 6 s and leaves a clear screen for the start banner (R40, R51, G6e). It follows
  * session time rather than a cue.
  */
-export const WARNING_BANNERS: Record<'push' | 'pickup', Banner> = {
+export const WARNING_BANNERS: Record<WorkSegmentType, Banner> = {
   push: { text: 'Ready oars', hasEdgePulse: true },
   pickup: { text: 'Pickup coming', hasEdgePulse: true },
 };

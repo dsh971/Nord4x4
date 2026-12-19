@@ -29,7 +29,7 @@ export const NEAR_HILLS = `M520 205 L 560 150 C 610 60 650 20 ${NEAR_HILL_CREST.
  * foot, wider still at the yard, its sides bowed out and its foot sagging, as a full sail looks from
  * the deck. Landscape shows only its foot under the top edge; portrait shows it whole.
  */
-export const SAIL = {
+const SAIL = {
   centreX: PROW.x,
   yardY: -380,
   footY: 50,

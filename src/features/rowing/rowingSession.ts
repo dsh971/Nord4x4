@@ -15,6 +15,7 @@ import {
   type SessionStatus,
 } from '../../domain/session/sessionMachine';
 import {
+  isWorkSegment,
   pushPositionAt,
   segmentTimings,
   type SegmentTiming,
@@ -52,7 +53,7 @@ export type RowingView = SessionStatus & {
 };
 
 /** Where a row picked up after a kill starts: its checkpoint, and the wall-clock time it's picked up at. */
-export type RestoredStart = { readonly checkpoint: SessionCheckpoint; readonly wallNowMs: number };
+type RestoredStart = { readonly checkpoint: SessionCheckpoint; readonly wallNowMs: number };
 
 /** How long a signal's banner stays up, from its cue (R40: "about 3 s"). */
 const BANNER_MS = 3_000;
@@ -66,10 +67,8 @@ const HEART_SAMPLE_MS = 1_000;
  * and oars still say work is coming (G6e).
  */
 function warningBannerAt(timings: readonly SegmentTiming[], sessionMs: number): Banner | null {
-  const work = warningBannerWorkAt(timings, sessionMs);
-  return work === undefined
-    ? null
-    : WARNING_BANNERS[work.segment.type === 'push' ? 'push' : 'pickup'];
+  const type = warningBannerWorkAt(timings, sessionMs)?.segment.type;
+  return type !== undefined && isWorkSegment(type) ? WARNING_BANNERS[type] : null;
 }
 
 /** The snapshot's phase, and its pause reason while paused, without the times. */

@@ -6,6 +6,7 @@ import {
 } from 'react-native-audio-api';
 
 import { SOUND_FILES } from '../../services/audio/assets';
+import { describeError } from '../../domain/errors/describeError';
 
 /** How a cue gives the volume back to the user's music after ducking it (KTD9). */
 export type DuckRelease = 'switchOptions' | 'deactivate';
@@ -42,10 +43,6 @@ function sessionOptions(isDucking: boolean): SessionOptions {
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 type SpikeSounds = {

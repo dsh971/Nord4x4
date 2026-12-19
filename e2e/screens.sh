@@ -22,7 +22,8 @@ case "${1:-}" in
   *) echo "usage: e2e/screens.sh [--update]" >&2; exit 2 ;;
 esac
 
-export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+# A JAVA_HOME already set wins, for a JDK installed some other way.
+export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
 [[ -x "$JAVA_HOME/bin/java" ]] || { echo "Maestro needs Java at $JAVA_HOME (brew install openjdk@21)" >&2; exit 1; }
 curl -sf localhost:8081/status >/dev/null || { echo "Metro isn't running: npx expo start --dev-client" >&2; exit 1; }
 

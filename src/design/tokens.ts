@@ -32,6 +32,7 @@ export const colors = {
   easeOffSurface: '#1C1B1A', // the charcoal of the ease-off glow (R36)
   destructive: '#A62B2B',
   destructiveHold: '#F2DEDE', // cinnabar-100: End session filling as it is held (board 3.5)
+  scrim: 'rgba(28, 27, 26, 0.45)', // ink at 45%, behind the pause sheet
 } as const;
 
 /** A colour role. */

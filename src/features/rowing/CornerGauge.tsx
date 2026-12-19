@@ -65,18 +65,12 @@ export function CornerGauge({ gauge, isBand = false }: { gauge: GaugeModel; isBa
         {gauge.body.kind === 'effort' ? (
           <View testID="gauge-effort">
             <View style={styles.reading}>
-              <Text variant="gaugeHeartRate" style={styles.effortNumber}>
-                {gauge.body.guide.effort}
-              </Text>
+              <Text variant="gaugeEffort">{gauge.body.guide.effort}</Text>
               <Text variant="body" color="textSecondary">
                 of 10 effort
               </Text>
             </View>
-            <Text
-              variant="bodyStrong"
-              color={isPush ? 'textPush' : 'textSteady'}
-              style={styles.speech}
-            >
+            <Text variant="speech" color={isPush ? 'textPush' : 'textSteady'}>
               {gauge.body.guide.speech}
             </Text>
             <Text variant="caption" color="textSecondary">
@@ -128,7 +122,7 @@ export function CornerGauge({ gauge, isBand = false }: { gauge: GaugeModel; isBa
               accessibilityLabel={`Next: ${WORK_NOUNS[gauge.footer.nextWork.kind]} ${gauge.footer.nextWork.number}, ${spokenLength(gauge.footer.nextWork.ms)}`}
               testID="gauge-next"
             >
-              <Text variant="headline" color="textPush" style={styles.footerNumber}>
+              <Text variant="gaugeFooter" color="textPush">
                 Next
               </Text>
               <Text variant="body" color="textSecondary">
@@ -147,7 +141,7 @@ export function CornerGauge({ gauge, isBand = false }: { gauge: GaugeModel; isBa
             <Text variant="body" color="textSecondary">
               Rate
             </Text>
-            <Text variant="headline" style={styles.footerNumber}>
+            <Text variant="gaugeFooter">
               {rate.low}–{rate.high}
             </Text>
             <Text variant="body" color="textSecondary">
@@ -174,7 +168,4 @@ const styles = StyleSheet.create({
   rule: { height: 1, backgroundColor: colors.line },
   reading: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
   heart: { gap: space.xxs },
-  effortNumber: { fontSize: 48, lineHeight: 52 },
-  speech: { fontSize: 17, lineHeight: 22 },
-  footerNumber: { fontSize: 28, lineHeight: 32 },
 });

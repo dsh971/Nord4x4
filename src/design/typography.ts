@@ -20,6 +20,9 @@ export const typography = {
   headlineStrong: { fontFamily: fonts.serifSemiBold, fontSize: 38, lineHeight: 43 },
   title: { fontFamily: fonts.serif, fontSize: 20, lineHeight: 26 },
   bodyLarge: { fontFamily: fonts.sans, fontSize: 17, lineHeight: 24 },
+  bodyLargeStrong: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 24 },
+  // The gauge's spoken effort cue, set tighter than body text so two lines fit the panel.
+  speech: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 22 },
   body: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 23 },
   bodyStrong: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 23 },
   caption: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18 },
@@ -42,6 +45,12 @@ export const typography = {
     fontSize: 64,
     lineHeight: 68,
   },
+  // The effort number that stands in for heart rate when there is no strap (R30).
+  gaugeEffort: { fontFamily: fonts.serif, fontSize: 48, lineHeight: 52 },
+  // The numbers under the gauge: pushes done and time left.
+  gaugeFooter: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 32 },
+  // A signal's banner, readable at 1 m (R40).
+  banner: { fontFamily: fonts.serifSemiBold, fontSize: 56, lineHeight: 64 },
 } as const satisfies Record<string, TextStyle>;
 
 /** A named text style. */

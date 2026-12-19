@@ -102,7 +102,7 @@ export function PauseSheet({
 }
 
 const styles = StyleSheet.create({
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(28, 27, 26, 0.45)' },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.scrim },
   safeArea: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xs },
   sheet: {
     flexGrow: 0,

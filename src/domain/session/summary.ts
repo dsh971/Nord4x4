@@ -1,11 +1,9 @@
+import type { RowOutcome } from '../rows/rowRecord';
 import { plannedLengthMs, segmentTimings, type SessionPlan } from './sessionPlan';
-
-/** How a session ended: rowed to the end, or ended early from the pause sheet (R54). */
-export type SessionOutcome = 'completed' | 'partlyRowed';
 
 /** What a finished or abandoned session amounted to, before any heart-rate scoring (U12). */
 export type SessionSummary = {
-  readonly outcome: SessionOutcome;
+  readonly outcome: RowOutcome;
   readonly rowedMs: number;
   /** Null for Row freely, which has no planned length. */
   readonly plannedMs: number | null;
@@ -17,7 +15,7 @@ export type SessionSummary = {
 export function summarizeSession(
   plan: SessionPlan,
   rowedMs: number,
-  outcome: SessionOutcome,
+  outcome: RowOutcome,
 ): SessionSummary {
   if (!Number.isFinite(rowedMs) || rowedMs < 0) {
     throw new Error(`Time rowed must be zero or more ms; got ${rowedMs}`);

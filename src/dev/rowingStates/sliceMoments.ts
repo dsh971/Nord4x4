@@ -6,6 +6,7 @@ import { createSessionMachine, type SessionMachine } from '../../domain/session/
 import type { SessionPlan } from '../../domain/session/sessionPlan';
 import type { HeartInput } from '../../features/rowing/gaugeModel';
 import { MINUTE, SECOND } from '../../domain/time';
+import { FAKE_MAX_HEART_RATE } from '../fakeHeartTrace';
 
 /** Board 3.2: push 2 of 3 with 1:48 left, 12:48 left in the session. */
 export const PUSH_2_AT_1_48_LEFT = 17 * MINUTE + 12 * SECOND;
@@ -23,9 +24,15 @@ export function machineAt(sessionMs: number, plan: SessionPlan = SLICE_PLAN): Se
   return machine;
 }
 
-/** A heart reading against a measured max of 184 bpm, the boards' sample rower. */
+/** A heart reading against the measured max of the boards' sample rower. */
 export function heart(bpm: number, overrides: Partial<HeartInput> = {}): HeartInput {
-  return { bpm, maxHeartRate: 184, isMaxEstimated: false, isGlowing: false, ...overrides };
+  return {
+    bpm,
+    maxHeartRate: FAKE_MAX_HEART_RATE,
+    isMaxEstimated: false,
+    isGlowing: false,
+    ...overrides,
+  };
 }
 
 /** The slice coached by heart rate, as the fake HR trace rows it (KTD21). */

@@ -96,7 +96,9 @@ describe('the slice route saving its rows (M2a′)', () => {
     await render(<SliceRoute />);
 
     expect(
-      screen.getByText(/The unfinished row can't be picked up: Checkpoint at 5940000 ms/),
+      screen.getByText(
+        /The unfinished row can't be picked up: It runs past the plan's end, at 5940000 ms/,
+      ),
     ).toBeOnTheScreen();
     expect(mockRowedWith).not.toHaveBeenCalled();
   });

@@ -12,7 +12,8 @@ import { checkpoint } from '../../../services/db/schema';
 import { openTestDatabase } from '../../../services/db/testing/openTestDatabase';
 import { readLeftover, saveLeftoverAsPartlyRowed } from '../leftoverRow';
 
-const MINUTE = 60_000;
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
 const STARTED_AT_MS = new Date(2025, 11, 15, 7, 30).getTime();
 
 async function withLeftover(): Promise<{
@@ -73,8 +74,54 @@ describe('a row a killed app left (U8)', () => {
       saved: expect.objectContaining({
         checkpoint: expect.objectContaining({ sessionMs: lengthMs + 1 }),
       }),
-      message: `Checkpoint at ${lengthMs + 1} ms lies outside the plan's ${lengthMs} ms`,
+      message: `It runs past the plan's end, at ${lengthMs + 1} ms of ${lengthMs} ms`,
     });
+  });
+
+  it("saves a checkpoint past the end of its plan as Partly rowed with no planned length, since it isn't that plan's", async () => {
+    const { db, saved } = await withLeftover();
+    const lengthMs = plannedLengthMs(SLICE_PLAN) ?? 0;
+    db.update(checkpoint)
+      .set({
+        checkpointJson: JSON.stringify({
+          version: 1,
+          phase: 'rowing',
+          sessionMs: lengthMs + MINUTE,
+          emittedThroughMs: 0,
+          savedAtWallMs: STARTED_AT_MS,
+        }),
+      })
+      .run();
+    const leftover = readLeftover(db, SLICE_PLAN);
+    if (leftover.kind !== 'misfit') throw new Error(`Expected a misfit, got ${leftover.kind}`);
+
+    saveLeftoverAsPartlyRowed(db, leftover, { path: 'fourByFour', plan: SLICE_PLAN });
+
+    expect(readRows(db, saved.voyageId)).toEqual([
+      expect.objectContaining({ plannedMs: null, rowedMs: lengthMs + MINUTE }),
+    ]);
+  });
+
+  it('says a checkpoint from before the row started was saved before it, not against a length', async () => {
+    const { db } = await withLeftover();
+    db.update(checkpoint)
+      .set({
+        checkpointJson: JSON.stringify({
+          version: 1,
+          phase: 'rowing',
+          sessionMs: -SECOND,
+          emittedThroughMs: 0,
+          savedAtWallMs: STARTED_AT_MS,
+        }),
+      })
+      .run();
+
+    expect(readLeftover(db, SLICE_PLAN)).toEqual(
+      expect.objectContaining({
+        kind: 'misfit',
+        message: 'It was saved 1000 ms before the row started',
+      }),
+    );
   });
 
   it("keeps a database error apart from a checkpoint it can't read, so it is never discarded", async () => {
@@ -89,14 +136,14 @@ describe('a row a killed app left (U8)', () => {
 
   it('saves it as Partly rowed up to its checkpoint, clears it, and leaves the ship', async () => {
     const { db, saved } = await withLeftover();
-    saveLeftoverAsPartlyRowed(db, saved, { path: 'fourByFour', plannedMs: 30 * MINUTE });
+    saveLeftoverAsPartlyRowed(db, { kind: 'row', saved }, { path: 'fourByFour', plan: SLICE_PLAN });
 
     expect(readRows(db, saved.voyageId)).toEqual([
       expect.objectContaining({
         row: { kind: 'voyage', sessionIndex: 2 },
         startedAtMs: STARTED_AT_MS,
         day: '2025-12-15',
-        plannedMs: 30 * MINUTE,
+        plannedMs: plannedLengthMs(SLICE_PLAN),
         rowedMs: 12 * MINUTE,
         outcome: 'partlyRowed',
         heartRateSamples: [],

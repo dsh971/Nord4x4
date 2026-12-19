@@ -151,9 +151,12 @@ export function createSessionMachine(plan: SessionPlan, clock: MonotonicClock): 
 
 /** Why `plan` can't be picked up from `checkpoint`, or null if it can: its time lies outside the plan. */
 export function checkpointMisfit(plan: SessionPlan, checkpoint: SessionCheckpoint): string | null {
+  if (checkpoint.sessionMs < 0) {
+    return `It was saved ${-checkpoint.sessionMs} ms before the row started`;
+  }
   const lengthMs = plannedLengthMs(plan);
-  return checkpoint.sessionMs < 0 || (lengthMs !== null && checkpoint.sessionMs > lengthMs)
-    ? `Checkpoint at ${checkpoint.sessionMs} ms lies outside the plan's ${lengthMs} ms`
+  return lengthMs !== null && checkpoint.sessionMs > lengthMs
+    ? `It runs past the plan's end, at ${checkpoint.sessionMs} ms of ${lengthMs} ms`
     : null;
 }
 

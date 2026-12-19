@@ -7,7 +7,7 @@ import { Text } from '../../design/components/Text';
 import { colors, space } from '../../design/tokens';
 import { describeError } from '../../domain/errors/describeError';
 import type { RowingPath } from '../../domain/profile/profile';
-import { plannedLengthMs, type SessionPlan } from '../../domain/session/sessionPlan';
+import type { SessionPlan } from '../../domain/session/sessionPlan';
 import type { Database } from '../../services/db/database';
 import { getDatabase, useDatabaseMigrations } from '../../services/db/client';
 import { clearCheckpoint } from '../../services/db/repositories/checkpointRepository';
@@ -90,9 +90,7 @@ export function LeftoverRowOffer({
     <Button
       label="Save as Partly rowed"
       variant="secondary"
-      onPress={act('Saving it', (db) =>
-        saveLeftoverAsPartlyRowed(db, saved, { path, plannedMs: plannedLengthMs(plan) }),
-      )}
+      onPress={act('Saving it', (db) => saveLeftoverAsPartlyRowed(db, leftover, { path, plan }))}
     />
   );
   if (leftover.kind === 'misfit') {

@@ -3,7 +3,7 @@ import type { RowingPath } from '../../domain/profile/profile';
 import { localDayOf } from '../../domain/rows/localDay';
 import type { SavedCheckpoint } from '../../domain/rows/rowRecord';
 import { checkpointMisfit } from '../../domain/session/sessionMachine';
-import type { SessionPlan } from '../../domain/session/sessionPlan';
+import { plannedLengthMs, type SessionPlan } from '../../domain/session/sessionPlan';
 import type { Database } from '../../services/db/database';
 import {
   readCheckpoint,
@@ -44,19 +44,21 @@ export function readLeftover(db: Database, plan: SessionPlan): Leftover {
 
 /**
  * Saves a killed row as Partly rowed (U8, R54): the time rowed up to its last checkpoint, with no
- * heart-rate samples, since those aren't checkpointed. Saving it clears the checkpoint.
+ * heart-rate samples, since those aren't checkpointed. A row that doesn't fit `plan` keeps no planned
+ * length, since it wasn't that plan's. Saving it clears the checkpoint.
  */
 export function saveLeftoverAsPartlyRowed(
   db: Database,
-  saved: SavedCheckpoint,
-  row: { readonly path: RowingPath; readonly plannedMs: number | null },
+  leftover: Extract<Leftover, { kind: 'row' | 'misfit' }>,
+  row: { readonly path: RowingPath; readonly plan: SessionPlan },
 ): void {
+  const { saved } = leftover;
   saveRow(db, saved.voyageId, {
     row: saved.row,
     path: row.path,
     startedAtMs: saved.startedAtMs,
     day: localDayOf(saved.startedAtMs),
-    plannedMs: row.plannedMs,
+    plannedMs: leftover.kind === 'row' ? plannedLengthMs(row.plan) : null,
     rowedMs: Math.max(0, Math.round(saved.checkpoint.sessionMs)),
     outcome: 'partlyRowed',
     enjoyment: null,

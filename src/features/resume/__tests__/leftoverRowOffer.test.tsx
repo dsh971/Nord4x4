@@ -20,7 +20,7 @@ let mockDatabase: Database;
 let connection: Awaited<ReturnType<typeof openTestDatabase>>['connection'];
 jest.mock('../../../services/db/client', () => ({
   getDatabase: () => mockDatabase,
-  useDatabaseMigrations: jest.fn(() => ({ success: true })),
+  useDatabaseMigrations: jest.fn(() => ({ kind: 'ready' })),
 }));
 // The screen is always focused here: the effect runs as a plain one.
 jest.mock('expo-router', () => ({
@@ -57,7 +57,7 @@ describe('the offer of an unfinished row at launch (U8)', () => {
   });
 
   afterEach(() => {
-    mockedMigrations.mockReturnValue({ success: true });
+    mockedMigrations.mockReturnValue({ kind: 'ready' });
   });
 
   it('shows nothing when no row was left', async () => {
@@ -135,7 +135,7 @@ describe('the offer of an unfinished row at launch (U8)', () => {
   });
 
   it("says so when the app's data can't be opened", async () => {
-    mockedMigrations.mockReturnValue({ success: false, error: new Error('disk I/O error') });
+    mockedMigrations.mockReturnValue({ kind: 'failed', error: new Error('disk I/O error') });
     await renderOffer();
 
     expect(screen.getByText("The app's data couldn't be opened")).toBeOnTheScreen();

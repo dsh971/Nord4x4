@@ -75,11 +75,12 @@ function ResumedSlice() {
   const migrations = useDatabaseMigrations();
   // Read once: the row then saves over this checkpoint as it goes.
   const leftover = useMemo(
-    (): Leftover | null => (migrations.success ? readLeftover(getDatabase(), SLICE_PLAN) : null),
-    [migrations.success],
+    (): Leftover | null =>
+      migrations.kind === 'ready' ? readLeftover(getDatabase(), SLICE_PLAN) : null,
+    [migrations.kind],
   );
 
-  if (migrations.error !== undefined) {
+  if (migrations.kind === 'failed') {
     return (
       <SliceError message={`The app's data couldn't be opened: ${migrations.error.message}`} />
     );

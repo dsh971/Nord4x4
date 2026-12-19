@@ -111,17 +111,17 @@ export function DatabaseCheckScreen() {
   const migrations = useDatabaseMigrations();
   // Re-run only when the migrations finish; the round trip rolls back, so running it twice is harmless.
   const result = useMemo((): CheckResult | null => {
-    if (migrations.error !== undefined) {
+    if (migrations.kind === 'failed') {
       return { isOk: false, message: `Migrations failed: ${migrations.error.message}` };
     }
-    if (!migrations.success) return null;
+    if (migrations.kind === 'preparing') return null;
     try {
       checkDatabaseRoundTrip(getDatabase());
       return { isOk: true };
     } catch (error) {
       return { isOk: false, message: `Round trip failed: ${String(error)}` };
     }
-  }, [migrations.error, migrations.success]);
+  }, [migrations]);
 
   return (
     <SafeAreaView style={styles.screen}>

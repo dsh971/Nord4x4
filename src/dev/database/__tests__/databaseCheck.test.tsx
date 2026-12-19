@@ -12,7 +12,7 @@ import { DatabaseCheckScreen } from '../DatabaseCheckScreen';
 let mockDatabase: Database;
 jest.mock('../../../services/db/client', () => ({
   getDatabase: () => mockDatabase,
-  useDatabaseMigrations: jest.fn(() => ({ success: true })),
+  useDatabaseMigrations: jest.fn(() => ({ kind: 'ready' })),
 }));
 const mockedMigrations = jest.mocked(useDatabaseMigrations);
 
@@ -22,7 +22,7 @@ describe('the database check (U8)', () => {
   });
 
   afterEach(() => {
-    mockedMigrations.mockReturnValue({ success: true });
+    mockedMigrations.mockReturnValue({ kind: 'ready' });
   });
 
   it('reports the database OK once every repository round-trips, leaving nothing saved', async () => {
@@ -35,7 +35,7 @@ describe('the database check (U8)', () => {
   });
 
   it('says so when the migrations fail, with their error', async () => {
-    mockedMigrations.mockReturnValue({ success: false, error: new Error('disk I/O error') });
+    mockedMigrations.mockReturnValue({ kind: 'failed', error: new Error('disk I/O error') });
     await render(<DatabaseCheckScreen />);
 
     expect(await screen.findByText('The database check failed')).toBeOnTheScreen();

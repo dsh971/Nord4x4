@@ -20,7 +20,7 @@ jest.mock('../dev/testMode', () => ({ isTestMode: true }));
 let mockDatabase: Database;
 jest.mock('../services/db/client', () => ({
   getDatabase: () => mockDatabase,
-  useDatabaseMigrations: () => ({ success: true }),
+  useDatabaseMigrations: () => ({ kind: 'ready' }),
 }));
 // The rowing screen has its own tests; here it only shows how the route set its row up.
 const mockRowedWith = jest.fn<void, [RowRecording | null]>();

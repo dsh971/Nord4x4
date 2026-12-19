@@ -36,8 +36,8 @@ export function LeftoverRowOffer({
 
   const reread = useCallback(() => {
     setIsPickingUp(false);
-    if (migrations.success) setLeftover(readLeftover(getDatabase(), plan));
-  }, [migrations.success, plan]);
+    if (migrations.kind === 'ready') setLeftover(readLeftover(getDatabase(), plan));
+  }, [migrations.kind, plan]);
   useFocusEffect(reread);
 
   const act = (what: string, change: (db: Database) => void) => () => {
@@ -54,7 +54,7 @@ export function LeftoverRowOffer({
     onPickUp();
   };
 
-  if (migrations.error !== undefined) {
+  if (migrations.kind === 'failed') {
     return (
       <Card eyebrow="The app's data couldn't be opened" body={migrations.error.message}>
         {null}

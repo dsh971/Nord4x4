@@ -51,7 +51,7 @@ U8's other half: "the session checkpoint is written every 10 s and cleared on co
 
 **Verification:** `npx tsc --noEmit && npm run lint && npx jest`; `npm run e2e:resume`, `npm run e2e:db` and `npm run check:release` on the simulator; all 28 screenshots still match, since the rowing screens don't change; then the phone check.
 
-- **Status (2026-12-17): approved with option A; built and reviewed, uncommitted; the phone check is open.** Changes from the plan:
+- **Status (2026-12-18): approved with option A; built, reviewed and committed (`e66badf`). Phone check passed 2026-12-18 (you): a reload mid-row brought back the Unfinished row offer.** Changes from the plan:
   - The recorder is a class, `src/features/rowing/rowRecorder.ts`, driven from `useRowingSession`'s tick rather than its own hook: saving from an effect would set state there on a failed save, which the React lint rule refuses.
   - `app/_layout.tsx` is unchanged. Each screen that reads the database (the launch screen's offer, the slice route) starts the migrations through the one shared handle, so nothing holds back the navigator.
   - Rows are saved in whole milliseconds: the phone's monotonic clock counts fractions, which the first simulator run stored (`rowed_ms` 43348.56). The start time, time rowed and sample times are rounded where the recorder builds the row.
@@ -105,7 +105,7 @@ What's stored on the phone (KTD4, KTD20, R64), behind repositories that take and
 - **Risk to check first:** the repositories have to type-check against both drivers (Expo's and `better-sqlite3`'s Drizzle databases are both synchronous but differ in their result types). If one repository type can't serve both without casts, I stop and report before going further.
 - **Files:** `package.json`, `app.config.ts`, `babel.config.js`, `metro.config.js`, `drizzle.config.ts`, `src/services/db/` (schema, client, migrations, repositories, tests), `app/dev/db.tsx` and its test, `e2e/db.yaml`, `e2e/check-release.sh`, `.gitignore` if drizzle-kit writes anything local.
 - **Verification:** `npx tsc --noEmit && npx jest && npm run lint`, `npm run e2e:db` on the simulator, `npm run check:release`, then `/dev/db` on the phone after `npm run ios:device`. The existing Jest tests and the 28 screenshot baselines still pass, since nothing on screen changes.
-- **Status (2026-12-15): built, uncommitted; the phone check is open.** The risk check passed first: both drivers' Drizzle databases fit one `Database` type with no casts. Changes from the plan:
+- **Status (2026-12-18): committed (`53efc99`). Phone check passed 2026-12-18 (you): Database check, a link added to the launch screen since Safari won't open `nor4x4://`, shows "Database OK".** The risk check passed first: both drivers' Drizzle databases fit one `Database` type with no casts. Changes from the plan:
   - The migrations run when `/dev/db` opens, not at launch. Holding the root layout back until they finish would stop Expo Router mounting the navigator that handles deep links (the screenshot run opens `/dev/rowing?state=…` that way), and no screen reads the database yet. Launch-time migration, and its error screen, come with the first screen that does (U13).
   - Avg and peak HR aren't stored; they come from the samples. Route position is per voyage, and a restart starts a new voyage.
   - The plan's `sessions` repository is `rowRepository`, matching the domain's `RowRecord`.

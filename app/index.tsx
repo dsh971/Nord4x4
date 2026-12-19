@@ -41,6 +41,9 @@ export default function Index() {
           <Link href="/dev/rowing" style={styles.link}>
             Rowing overlays
           </Link>
+          <Link href="/dev/db" style={styles.link}>
+            Database check
+          </Link>
         </>
       ) : null}
     </View>

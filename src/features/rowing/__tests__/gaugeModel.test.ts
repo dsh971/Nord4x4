@@ -110,6 +110,26 @@ describe('describeGauge', () => {
     });
   });
 
+  it('names a technique drill in place of the segment’s type, on the steady tone', () => {
+    const technique: SessionPlan = {
+      segments: [
+        timedSegment('steady', 2 * MINUTE),
+        { ...timedSegment('steady', 2 * MINUTE), drill: 'Legs only' },
+      ],
+      getSeatedHoldMs: 0,
+      coachingMode: 'effort',
+    };
+    expect(
+      describeGauge(technique, machineAt(1 * MINUTE, technique).snapshot(), null)?.eyebrow,
+    ).toBe('Steady');
+    expect(
+      describeGauge(technique, machineAt(3 * MINUTE, technique).snapshot(), null),
+    ).toMatchObject({
+      eyebrow: 'Legs only',
+      eyebrowTone: 'steady',
+    });
+  });
+
   it('never shows "Build" in a pickup, even one long enough that a push would', () => {
     const zone = { lowPercentOfMax: 85, highPercentOfMax: 90 };
     const longPickup: SessionPlan = {

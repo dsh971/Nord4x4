@@ -12,6 +12,65 @@ Goal: the M2 gate in `docs/plans/2026-10-29-001-feat-nor4x4-expo-rebuild-plan.md
 
 Each unit gets its own step here and your approval before its code. This section asks for approval of the order above and of M2a.
 
+### M2b · U9 the Beginner voyage program (proposed 2026-12-19)
+
+**Goal:** generate the 23-session Beginner voyage as data, and build the session the rower rows from any of its entries. Domain and content only: no screens, no database change.
+
+**Assumptions:**
+- The numbers are the draft R10 table, R12–R14 and R45, as `docs/review/coach-review.md` sends them to the coach. A coach change is a data edit (KTD16).
+- The voyage is an ordered list (KTD17); dates and rowing days don't change it. Which day a session falls on, missed sessions and hard-day spacing (R9, R21) are U11. So the rowing days aren't an input here.
+- Easy-row length isn't fixed in the voyage: the card can change it for any session (R15). The voyage says what kind of row each entry is; the session is built at row time from the remembered length.
+
+**Files:**
+- `src/domain/program/voyage.ts`: the entry types: a hard session of a week (with week 7's optional fifth push), an easy row with its format and whether it's long, the benchmark row.
+- `src/domain/program/generateVoyage.ts`: the table in, the 23 entries out, in order.
+- `src/domain/program/planSession.ts`: one entry plus the remembered easy length, coaching mode and the card's choices (short on time, fifth push, a swapped format) gives a `SessionPlan`.
+- `src/domain/program/easyRowFormats.ts`: steady, rate ladder and technique row as segment lists, all in the steady zone.
+- `src/content/voyages/beginner.ts`, `src/content/benchmark.ts`, `src/content/easyRows.ts`: the draft numbers.
+- `src/content/slicePlan.ts`: built from the voyage's week 3 hard session, so the slice and the program can't drift. A test checks it's unchanged.
+- Tests in `src/domain/program/__tests__/`, written first (the plan's execution note).
+
+**How it works:**
+- **Order within a week:** easy, hard, easy, so two hard sessions are never next to each other in the list. The long row is the week's last easy row. Week 1 opens with the benchmark (the baseline before training); week 8 is the final hard session, then the benchmark.
+- **Hard sessions:** the existing `hardSession` builder (10 min warm-up with pickups, pushes and rests, 5 min cool-down) with the week's numbers. Short on time gives 10 min warm-up, one 4′ push at the week's zone, 5 min cool-down: 19 min.
+- **Easy rows:** 60–70% of max HR. Formats rotate by easy-row number across the voyage (steady, ladder, technique, steady, ...), benchmark not counted. A swap changes only that session, so later rows keep their format.
+- **Long row:** 1.5 × the remembered length, rounded to the nearest 5 min (30 → 45, 45 → 70, 20 → 30).
+- **Benchmark:** 12 min at a fixed 20 spm.
+
+**Tests (from the rebuild plan's U9 list, plus):**
+- Week 1: one hard session of 4×1′ at 80–85%, 25 min; one easy row at the remembered length; the benchmark; no long row.
+- Week 3: 3×3′ / 3′ at 85–90%, 30 min, and one long row. Week 8: the final 4×4′ and the benchmark.
+- Exactly 23 entries, and no two hard sessions next to each other.
+- Every hard session's planned length matches the table, including week 7 at 47 min with the fifth push.
+- Long row lengths 30 → 45 and 45 → 70.
+- Three easy rows in a row have three formats; swapping one leaves the next one's format alone.
+- Short on time on week 5 gives 19 min and still counts as that week's hard session.
+- Every generated session passes `validateSessionPlan`.
+- A fixture of all 23 entries, hand-checked against the R10 table.
+
+**Checks:** typecheck, lint and Jest. No simulator run is needed: the slice's plan is checked unchanged, and the 28 screenshots stay as they are; I'd still run them, since the slice's plan moves.
+
+**Two decisions for you:**
+1. **The order within a week** above (easy, hard, easy; benchmark first in week 1 and last in week 8). The coach packet asks where the benchmark sits (5c), so this is a draft too.
+2. **The technique row.** The drills aren't decided (coach item 2c), and a drill would need a segment the gauge can name, which the rowing screen doesn't have yet.
+   - **A (recommended):** U9 builds the technique row as steady-zone blocks with a draft drill list in `easyRows.ts` (pause at the finish, legs only, legs and body, full stroke, a few minutes each). Showing a drill's name on the gauge comes with the rowing screens (U17–U18).
+   - **B:** build it as a plain steady row for now, and design the drills once the coach answers.
+
+**Status (2026-12-19): approved with technique row A; built on branch `u9-beginner-voyage`, not committed.**
+- Built as planned. One change outside the new files: `timedSegment` now gives any segment the zone it's handed, not only work, so easy rows carry the steady zone. Nothing else passed a zone for a non-work segment, so no existing session changes.
+- Short on time "counts as done" needs no extra flag: the row is saved under that hard session's index, which is what moves the voyage on.
+- Checked: tsc and lint clean; Jest 442. Rounding the long row down, a fifth push in any week, the rotation restarting each week, and easy rows without a zone each fail a test. The slice's plan is equal to the hand-built one, and all 28 screenshots match.
+- **Review (Opus, Fable, Sonnet, Haiku), all fixed:**
+  - **Each kind of session has its own planner and choices:** `planHardSession` (as planned or short on time), `planHardSessionWithFifthPush` (takes only a hard session narrowed by `hasOptionalFifthPush`, so week 6 can't ask for one; a `@ts-expect-error` test holds it), `planEasyRow` and `planBenchmark`. Nothing is passed that a kind ignores.
+  - **The coach's numbers are data:** the short-on-time push, the long row's 1.5× and 5-minute rounding, and the ladder's steps with their shares and ranges are in `Program`. `plannedMinutes` is gone; the hand-checked list holds the lengths.
+  - **The data is checked when the voyage is generated** (`validateProgram`): weeks numbered from 1, one hard session a week, none next to each other, a long row only from week 2 and one a week, the benchmark only in the first and last weeks, at least a minute of full strokes in the shortest easy row, and rowable ladder steps. A test per broken rule.
+  - **The technique row names its drills (A′, the recommended option; you didn't choose):** a segment can carry a `drill`, and the gauge shows it in place of "Steady". The warm-up stays "Steady" and the rest is "Full stroke".
+  - **The program has an id and version** (`beginner` v1), for U11 to store with the voyage.
+  - **The slice takes its entry from the generated voyage** and saves its rows as session 7, week 3's hard session, not 0 (the benchmark).
+  - **Tests:** the logic runs on a small test program (uneven ladder shares, a 1.4× long row where nearest and up differ); the Beginner data has its own tests: all 23 sessions, the R10 table for all 8 weeks (pushes, lengths, rests, zones, fifth push), 47 and 19 minutes, and every choice at every easy-row length can be rowed. The swap test that couldn't fail is gone.
+  - Checked: tsc and lint clean; Jest 456. The gauge ignoring the drill, adjacent hard sessions allowed, the long row rounding up, week 6's zone swapped, and the ladder ignoring shares each fail a test. The resume flow passes and saves the slice as session 7; all 28 screenshots match.
+  - Left for later: an easy row above its zone shows no chip until the 95% ease-off (U17–U18); the rower's own Get seated hold isn't passed to plans yet (U14).
+
 ### R1 · The resume card says what Pick up does, and offers to end the row (proposed 2026-12-19)
 
 Your decision on the late pick-up (2026-12-19): **option A**, say it on the card, and keep full credit for the time away.

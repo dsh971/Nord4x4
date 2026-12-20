@@ -24,6 +24,8 @@ type SegmentBase = {
   /** The stroke rate the rower aims for, around the drum's rate; the gauge shows it (R29). */
   readonly strokeRateRange: StrokeRateRange;
   readonly scene: SceneState;
+  /** A technique row's drill, which the gauge names in place of the segment's type (R13). */
+  readonly drill?: string;
 };
 
 /** A segment with a fixed length. */

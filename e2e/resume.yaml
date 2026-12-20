@@ -45,7 +45,7 @@ appId: com.dsh971.nor4x4
     visible: 'Unfinished row'
     timeout: 90000
 # At least one 10 s checkpoint past the start.
-- assertVisible: '(0:[1-5]\d|[1-4]:\d\d) rowed, as of its last save\.'
+- assertVisible: '(0:[1-5]\d|[1-4]:\d\d) rowed as of its last save, .+ ago\. Picking it up counts the time since as rowed\. Ending it saves \d+:\d\d\.'
 - takeScreenshot: resume-1-offer
 - tapOn: 'Pick up the row'
 - extendedWaitUntil:
@@ -62,7 +62,7 @@ appId: com.dsh971.nor4x4
 - assertVisible: '[0-3]:\d\d|4:[0-4]\d'
 - takeScreenshot: resume-2-picked-up
 
-# Killed while paused: the pause saved a checkpoint, which is saved as Partly rowed this time.
+# Killed while paused: the pause saved a checkpoint, which is ended as Partly rowed this time.
 - stopApp
 - launchApp:
     stopApp: false
@@ -72,9 +72,11 @@ appId: com.dsh971.nor4x4
 - extendedWaitUntil:
     visible: 'Unfinished row'
     timeout: 140000
-- tapOn: 'Save as Partly rowed'
+- assertVisible: 'Paused at \d+:\d\d\. Picking it up brings it back paused there\. Ending it saves \d+:\d\d\.'
+- takeScreenshot: resume-3-paused-offer
+- tapOn: 'End the row'
 - extendedWaitUntil:
     notVisible: 'Unfinished row'
     timeout: 150000
 - assertVisible: 'Nor4x4'
-- takeScreenshot: resume-3-saved
+- takeScreenshot: resume-4-ended

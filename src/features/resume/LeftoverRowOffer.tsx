@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 
 import { Button } from '../../design/components/Button';
 import { Text } from '../../design/components/Text';
@@ -11,18 +11,20 @@ import type { SessionPlan } from '../../domain/session/sessionPlan';
 import type { Database } from '../../services/db/database';
 import { getDatabase, useDatabaseMigrations } from '../../services/db/client';
 import { clearCheckpoint } from '../../services/db/repositories/checkpointRepository';
-import { formatClock } from '../rowing/gaugeModel';
 import {
-  describeMisfit,
+  describeLeftoverRow,
+  describeMisfitRow,
+  nextLeftoverRowChangeWallMs,
   readLeftover,
   saveLeftoverAsPartlyRowed,
   type Leftover,
 } from './leftoverRow';
 
 /**
- * At launch (U8): opens the app's data, then offers the row a killed app left, to pick up or save as
- * Partly rowed. A checkpoint that can't be read is shown with a way to discard it, and data that
- * can't be opened says so; neither is passed over in silence. Read again each time the screen shows.
+ * At launch (U8, R1): opens the app's data, then offers the row a killed app left, to pick up or to
+ * end as Partly rowed without rowing it again. A checkpoint that can't be read is shown with a way to
+ * discard it, and data that can't be opened says so; neither is passed over in silence. Read again
+ * each time the screen shows.
  */
 export function LeftoverRowOffer({
   path,
@@ -85,23 +87,21 @@ export function LeftoverRowOffer({
     );
   }
   if (leftover.kind === 'none') return null;
-  const { saved } = leftover;
-  const rowed = `${formatClock(Math.max(0, saved.checkpoint.sessionMs), 'down')} rowed, as of its last save.`;
-  const saveAsPartlyRowed = (
+  const endRow = (
     <Button
-      label="Save as Partly rowed"
+      label="End the row"
       variant="secondary"
-      onPress={act('Saving it', (db) => saveLeftoverAsPartlyRowed(db, leftover, { path }))}
+      onPress={act('Ending it', (db) => saveLeftoverAsPartlyRowed(db, leftover, { path }))}
     />
   );
   if (leftover.kind === 'misfit') {
     return (
       <Card
         eyebrow="An unfinished row can't be picked up"
-        body={`${rowed} ${describeMisfit(leftover.misfit)}`}
+        body={describeMisfitRow(leftover)}
         error={actionError}
       >
-        {saveAsPartlyRowed}
+        {endRow}
         <Button
           label="Discard it"
           variant="secondary"
@@ -111,9 +111,32 @@ export function LeftoverRowOffer({
     );
   }
   return (
-    <Card eyebrow="Unfinished row" body={rowed} error={actionError}>
+    <UnfinishedRowCard leftover={leftover} plan={plan} error={actionError}>
       <Button label="Pick up the row" onPress={pickUp} isDisabled={isPickingUp} />
-      {saveAsPartlyRowed}
+      {endRow}
+    </UnfinishedRowCard>
+  );
+}
+
+function UnfinishedRowCard({
+  leftover,
+  plan,
+  error,
+  children,
+}: {
+  leftover: Extract<Leftover, { kind: 'row' }>;
+  plan: SessionPlan;
+  error: string | null;
+  children: ReactNode;
+}) {
+  const wallNowMs = useCardWallNowMs(leftover, plan);
+  return (
+    <Card
+      eyebrow="Unfinished row"
+      body={describeLeftoverRow(leftover, plan, wallNowMs)}
+      error={error}
+    >
+      {children}
     </Card>
   );
 }
@@ -154,3 +177,29 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
 });
+
+/**
+ * The wall clock for the card, read again exactly when its words next change, and when the app comes
+ * back to the front. Nothing runs while the words can't change (a paused row) or the screen is
+ * covered, such as by the row it picked up.
+ */
+function useCardWallNowMs(leftover: Extract<Leftover, { kind: 'row' }>, plan: SessionPlan): number {
+  const [wallNowMs, setWallNowMs] = useState(() => Date.now());
+  const nextChangeWallMs = nextLeftoverRowChangeWallMs(leftover, plan, wallNowMs);
+  useFocusEffect(
+    useCallback(() => {
+      if (nextChangeWallMs === null) return undefined;
+      const refresh = () => setWallNowMs(Date.now());
+      // Overdue after the screen was covered or the app was away: fires at once.
+      const timeout = setTimeout(refresh, Math.max(0, nextChangeWallMs - Date.now()));
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refresh();
+      });
+      return () => {
+        clearTimeout(timeout);
+        subscription.remove();
+      };
+    }, [nextChangeWallMs]),
+  );
+  return wallNowMs;
+}

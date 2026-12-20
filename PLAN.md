@@ -12,6 +12,38 @@ Goal: the M2 gate in `docs/plans/2026-10-29-001-feat-nor4x4-expo-rebuild-plan.md
 
 Each unit gets its own step here and your approval before its code. This section asks for approval of the order above and of M2a.
 
+### R1 · The resume card says what Pick up does, and offers to end the row (proposed 2026-12-19)
+
+Your decision on the late pick-up (2026-12-19): **option A**, say it on the card, and keep full credit for the time away.
+
+**Already true, checked in the code; each gets a test that pins it:**
+- **One card at most, for the latest unfinished row.** The checkpoint table holds one row (a fixed id), and a new row's first checkpoint replaces the old one.
+- **No card after you end a row.** Ending it (End session, or rowing to the end) saves the row and clears its checkpoint in one transaction. A card only appears when the app was left without ending the row: closed, killed, or crashed.
+- **One exception, kept on purpose:** if saving the ended row fails and you leave with "Leave without saving", the checkpoint stays, so the card is the only way to still save that row.
+
+**Changes:**
+1. **The card says what Pick up does.** As first proposed below; the review changed the wording (see the status).
+   - Rowing when the app closed: "0:20 rowed when the app closed, 1 h 5 min ago. Picking it up counts the time since as rowed."
+   - Paused when the app closed: "Paused at 0:20. Picking it up starts where it stopped."
+2. **"End the row" replaces "Save as Partly rowed".** It saves the row as Partly rowed with the time it had at its last save, without starting it again, and the card goes away. The misfit card gets the same button.
+
+**Files:** `src/features/resume/LeftoverRowOffer.tsx` (wording, button, a time-since helper), its test, `src/__tests__/launchScreen.test.tsx` only if a label it checks changes, `e2e/resume.yaml` (the button label), this file.
+
+**Verification:** tsc, lint, Jest. New tests: the rowing and paused wording, the time since, and End the row saving and clearing the card. Tests pinning one card and no card after an ended row. On the simulator: the `resume` flow with the new label, and a screenshot of the card.
+
+**Status (2026-12-19): approved and built, uncommitted.** A four-model review (Opus, Fable, Sonnet, Haiku) found the first wording wrong in its own example: a row left longer than the rest of its plan is ended at once as completed by Pick up, and the card only said the time since counts. Fixed after it:
+- **The card says what you get.** Rowing: "0:20 rowed as of its last save, 3 min ago. Picking it up counts the time since as rowed. Ending it saves 0:20." Past the plan's end: "… Picking it up counts the time since as rowed, so it ends as rowed to the end (30:00). Ending it saves 0:20." Paused: "Paused at 0:43. Picking it up brings it back paused there. Ending it saves 0:43." The misfit card ends the same way. "As of its last save" replaces "when the app closed": a crash can leave the last save up to 10 s before the close.
+- **One rule for both.** `restoredSessionMs` in the session machine says where a pick-up resumes; the restore and the card both use it, and tests restore the same checkpoint the card describes (still going, the plan end a second either side, paused).
+- **"Ago" stays current.** Worked out at render, refreshed each minute and when the app comes back to the front (each refresh fails its test without it), so it never lags Pick up by more than a minute. The separate read-time state is gone.
+- Checked: tsc and lint clean; Jest 421; the `resume` flow passes on the simulator with the new text.
+- **Second review (same four models), fixed:**
+  - **The plan-end sentence could be up to a minute wrong.** The minute timer ran from when the card appeared, so the plan end could pass between ticks with the card still saying the row goes on. The card now wakes exactly when its words next change: the next whole minute of "ago", or the moment picking up starts to end the row (`nextLeftoverRowChangeWallMs`). A test mounts the card 30 s before the end and sees the sentence change at the end; it fails with a minute timer.
+  - **One rule, not half of one.** `pickUpOutcome(plan, checkpoint, wallNowMs)` gives where a pick-up resumes and whether it ends the row at once; the restore and the card both use it, and a test checks the card, the rule and a restored machine agree a second before, at, and a second after the plan end.
+  - **No clock with nothing to update.** The clock lives in the running row's card only, and runs only while the launch screen shows: none with no card, a paused row, a misfit or an error, or under the row it picked up. A test fails if a paused card starts one.
+  - Not done (you chose the three fixes): a test that the timer and listener are removed on unmount, a Row freely test, the misfit card's comma, and the older plan lines that still say "Save as Partly rowed".
+  - Checked again: tsc and lint clean; Jest 425; the `resume` flow passes on the simulator.
+- Seen, not fixed: with the card up, the launch screen's centred column runs taller than the screen, so the card's eyebrow sits under the status bar. The card is dev-only (Q1.5) and the home screen (U14) replaces this screen.
+
 ### Q1–Q2 · Fixes from the code-quality sweep (proposed 2026-12-18)
 
 Five Opus reviewers swept the codebase on 2026-12-18. The short-term comments all name tracked steps; these are the bugs and drift they found. Out of scope: heart-rate samples lost on a kill (already decided above, revisit at M3) and `/dev/db`'s write in `useMemo` (accepted in M2a).

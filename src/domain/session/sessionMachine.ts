@@ -174,6 +174,31 @@ export function checkpointMisfit(
     : null;
 }
 
+/** What picking a row up does: where it resumes, and whether that ends it at once as completed. */
+export type PickUpOutcome = { readonly sessionMs: number; readonly endsAtOnce: boolean };
+
+/**
+ * What picking a row up from `checkpoint` at wall time `wallNowMs` does. Time the app was gone counts
+ * as rowing unless the row was paused; a wall clock set backwards counts as no time away, so it can't
+ * rewind the row. At or past the plan's length the row ends at once, as the timeline's
+ * `sessionCompleted` at that length fires (see `buildTimeline`).
+ */
+export function pickUpOutcome(
+  plan: SessionPlan,
+  checkpoint: SessionCheckpoint,
+  wallNowMs: number,
+): PickUpOutcome {
+  const sessionMs =
+    checkpoint.phase === 'paused'
+      ? checkpoint.sessionMs
+      : checkpoint.sessionMs + Math.max(0, wallNowMs - checkpoint.savedAtWallMs);
+  const lengthMs = plannedLengthMs(plan);
+  return {
+    sessionMs,
+    endsAtOnce: checkpoint.phase === 'rowing' && lengthMs !== null && sessionMs >= lengthMs,
+  };
+}
+
 /**
  * Picks a session up from a checkpoint in a new process. Time the app was gone counts as rowing
  * unless the row was paused: in Silent mode the rower keeps rowing while iOS may end the app.
@@ -191,10 +216,7 @@ export function restoreSessionMachine(options: {
       `A checkpoint at ${checkpoint.sessionMs} ms doesn't fit the plan (${misfit.kind})`,
     );
   }
-  // A wall clock set backwards would rewind the row; treat it as no time away instead.
-  const awayMs = Math.max(0, wallNowMs - checkpoint.savedAtWallMs);
-  const sessionMs =
-    checkpoint.phase === 'rowing' ? checkpoint.sessionMs + awayMs : checkpoint.sessionMs;
+  const { sessionMs } = pickUpOutcome(plan, checkpoint, wallNowMs);
   return new SessionMachine(plan, clock, {
     status:
       checkpoint.phase === 'paused'

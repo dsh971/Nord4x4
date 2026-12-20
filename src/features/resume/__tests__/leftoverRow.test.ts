@@ -10,7 +10,16 @@ import { readRows } from '../../../services/db/repositories/rowRepository';
 import { readRoutePosition, startVoyage } from '../../../services/db/repositories/voyageRepository';
 import { checkpoint } from '../../../services/db/schema';
 import { openTestDatabase } from '../../../services/db/testing/openTestDatabase';
-import { describeMisfit, readLeftover, saveLeftoverAsPartlyRowed } from '../leftoverRow';
+import { ManualClock } from '../../../domain/session/clock';
+import { pickUpOutcome, restoreSessionMachine } from '../../../domain/session/sessionMachine';
+import {
+  describeLeftoverRow,
+  describeMisfit,
+  describeTimeAgo,
+  nextLeftoverRowChangeWallMs,
+  readLeftover,
+  saveLeftoverAsPartlyRowed,
+} from '../leftoverRow';
 import { MINUTE, SECOND } from '../../../domain/time';
 
 const STARTED_AT_MS = new Date(2025, 11, 15, 7, 30).getTime();
@@ -186,5 +195,124 @@ describe('describeMisfit', () => {
 
   it('says a checkpoint from before the start was saved before the row started', () => {
     expect(describeMisfit({ kind: 'beforeStart' })).toBe('It was saved before the row started.');
+  });
+});
+
+describe('describeTimeAgo', () => {
+  it.each([
+    [-5 * SECOND, 'less than a minute'],
+    [59 * SECOND, 'less than a minute'],
+    [5 * MINUTE + 30 * SECOND, '5 min'],
+    [60 * MINUTE, '1 h'],
+    [65 * MINUTE, '1 h 5 min'],
+    [24 * 60 * MINUTE, '1 day'],
+    [3 * 24 * 60 * MINUTE + 5 * MINUTE, '3 days'],
+  ])('says %d ms as "%s"', (ms, words) => {
+    expect(describeTimeAgo(ms)).toBe(words);
+  });
+});
+
+describe('describeLeftoverRow against what Pick up does', () => {
+  const lengthMs = plannedLengthMs(SLICE_PLAN) ?? 0;
+
+  function leftoverAt(sessionMs: number, phase: 'rowing' | 'paused' = 'rowing') {
+    const times = {
+      version: 1,
+      sessionMs,
+      emittedThroughMs: sessionMs,
+      savedAtWallMs: STARTED_AT_MS + sessionMs,
+    } as const;
+    const saved: SavedCheckpoint = {
+      voyageId: 1,
+      row: { kind: 'voyage', sessionIndex: 0 },
+      startedAtMs: STARTED_AT_MS,
+      checkpoint:
+        phase === 'paused'
+          ? { ...times, phase: 'paused', pauseReason: 'longPress' }
+          : { ...times, phase: 'rowing' },
+    };
+    return { kind: 'row', saved, plannedMs: lengthMs } as const;
+  }
+
+  function pickUp(leftover: ReturnType<typeof leftoverAt>, wallNowMs: number) {
+    const machine = restoreSessionMachine({
+      plan: SLICE_PLAN,
+      clock: new ManualClock(),
+      checkpoint: leftover.saved.checkpoint,
+      wallNowMs,
+    });
+    machine.advance();
+    return machine.snapshot();
+  }
+
+  it('says the time since counts while the row would still be going', () => {
+    const leftover = leftoverAt(12 * MINUTE);
+    const wallNowMs = STARTED_AT_MS + 12 * MINUTE + 3 * MINUTE;
+
+    expect(describeLeftoverRow(leftover, SLICE_PLAN, wallNowMs)).toContain(
+      'Picking it up counts the time since as rowed. Ending',
+    );
+    expect(pickUp(leftover, wallNowMs)).toMatchObject({
+      phase: 'rowing',
+      sessionElapsedMs: 15 * MINUTE,
+    });
+  });
+
+  it('says the row ends as rowed to the end once the time away reaches the plan end', () => {
+    const leftover = leftoverAt(12 * MINUTE);
+    const justBefore = STARTED_AT_MS + lengthMs - SECOND;
+    const atTheEnd = STARTED_AT_MS + lengthMs;
+
+    expect(describeLeftoverRow(leftover, SLICE_PLAN, justBefore)).not.toContain('rowed to the end');
+    expect(pickUp(leftover, justBefore).phase).toBe('rowing');
+    expect(describeLeftoverRow(leftover, SLICE_PLAN, atTheEnd)).toContain(
+      'ends as rowed to the end (30:00)',
+    );
+    expect(pickUp(leftover, atTheEnd).phase).toBe('complete');
+  });
+
+  it('says the row ends exactly when pickUpOutcome does, and the machine agrees, around the plan end', () => {
+    const leftover = leftoverAt(12 * MINUTE);
+    for (const offsetMs of [-SECOND, 0, SECOND]) {
+      const wallNowMs = STARTED_AT_MS + lengthMs + offsetMs;
+      const { endsAtOnce } = pickUpOutcome(SLICE_PLAN, leftover.saved.checkpoint, wallNowMs);
+      expect(endsAtOnce).toBe(offsetMs >= 0);
+      expect(pickUp(leftover, wallNowMs).phase).toBe(endsAtOnce ? 'complete' : 'rowing');
+      expect(
+        describeLeftoverRow(leftover, SLICE_PLAN, wallNowMs).includes('rowed to the end'),
+      ).toBe(endsAtOnce);
+    }
+  });
+
+  it('changes its words next at the next whole minute, or when the row starts to end, if sooner', () => {
+    const leftover = leftoverAt(12 * MINUTE);
+    const savedAt = leftover.saved.checkpoint.savedAtWallMs;
+    const endsFrom = savedAt + lengthMs - 12 * MINUTE;
+
+    expect(nextLeftoverRowChangeWallMs(leftover, SLICE_PLAN, savedAt + 30 * SECOND)).toBe(
+      savedAt + MINUTE,
+    );
+    expect(nextLeftoverRowChangeWallMs(leftover, SLICE_PLAN, endsFrom - 30 * SECOND)).toBe(
+      endsFrom,
+    );
+    expect(nextLeftoverRowChangeWallMs(leftover, SLICE_PLAN, endsFrom + 30 * SECOND)).toBe(
+      endsFrom + MINUTE,
+    );
+    expect(
+      nextLeftoverRowChangeWallMs(leftoverAt(12 * MINUTE, 'paused'), SLICE_PLAN, savedAt),
+    ).toBeNull();
+  });
+
+  it('says a paused row comes back paused where it stopped', () => {
+    const leftover = leftoverAt(12 * MINUTE, 'paused');
+    const wallNowMs = STARTED_AT_MS + 12 * MINUTE + 5 * 60 * MINUTE;
+
+    expect(describeLeftoverRow(leftover, SLICE_PLAN, wallNowMs)).toBe(
+      'Paused at 12:00. Picking it up brings it back paused there. Ending it saves 12:00.',
+    );
+    expect(pickUp(leftover, wallNowMs)).toMatchObject({
+      phase: 'paused',
+      sessionElapsedMs: 12 * MINUTE,
+    });
   });
 });

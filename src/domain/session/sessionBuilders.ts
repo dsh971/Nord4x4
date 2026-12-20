@@ -26,17 +26,17 @@ export const EASY_RATE: RowingRate = {
   strokeRateRange: { low: 18, high: 22 },
 };
 
-/** One timed segment, with the rate and scene its type rows at; only work (pushes and pickups) carries a heart-rate zone. */
+/** One timed segment, with the rate and scene its type rows at, aimed at `zone` if it has one. */
 export function timedSegment(
   type: TimedSegment['type'],
   durationMs: number,
-  workZone: HeartRateZone | null = null,
+  zone: HeartRateZone | null = null,
 ): TimedSegment {
   const isWork = isWorkSegment(type);
   return {
     type,
     durationMs,
-    targetZone: isWork ? workZone : null,
+    targetZone: zone,
     ...(isWork ? PUSH_RATE : EASY_RATE),
     scene: isWork ? 'work' : type === 'rest' ? 'rest' : 'easy',
   };

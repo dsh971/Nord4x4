@@ -1,3 +1,4 @@
+import { SLICE_SESSION_INDEX } from '../content/slicePlan';
 import type { RowingPath } from '../domain/profile/profile';
 import type { SavedCheckpoint } from '../domain/rows/rowRecord';
 import type { Database } from '../services/db/database';
@@ -5,8 +6,8 @@ import { readCurrentVoyageId, startVoyage } from '../services/db/repositories/vo
 import type { RowRecording } from '../features/rowing/rowRecorder';
 
 /**
- * Until onboarding (U13) starts the rower's voyage, the slice saves its rows as session 0 of a dev
- * voyage on the 4x4 path (M2a′): throwaway data, in dev builds only.
+ * Until onboarding (U13) starts the rower's voyage, the slice saves its rows as its own session of a
+ * dev voyage on the 4x4 path (M2a′): week 3's hard session. Throwaway data, in dev builds only.
  */
 export const SLICE_PATH: RowingPath = 'fourByFour';
 
@@ -18,7 +19,7 @@ export function sliceVoyageId(db: Database, wallNowMs: number): number {
 /** How a new row of the slice is saved. */
 export const NEW_SLICE_ROW: RowRecording = {
   kind: 'new',
-  row: { kind: 'voyage', sessionIndex: 0 },
+  row: { kind: 'voyage', sessionIndex: SLICE_SESSION_INDEX },
   path: SLICE_PATH,
   voyageIdFor: (db) => sliceVoyageId(db, Date.now()),
 };

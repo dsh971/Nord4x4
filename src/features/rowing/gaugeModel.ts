@@ -157,7 +157,7 @@ export function describeGauge(
     segmentType: segment.type,
     eyebrow: work
       ? `${EYEBROWS[work.kind]} ${work.index + 1} of ${work.count}`
-      : EYEBROWS[segment.type],
+      : (segment.drill ?? EYEBROWS[segment.type]),
     eyebrowTone: isWorkSegment(segment.type) ? 'push' : 'steady',
     clock,
     widestClock: hasLongClock(timings) ? '00:00' : '0:00',

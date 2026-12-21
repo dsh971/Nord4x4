@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 
 import {
+  CASUAL_EFFORTS,
   CASUAL_LENGTHS,
   EASY_ROW_LENGTHS,
   WEEKDAYS,
@@ -34,7 +35,10 @@ export function readProfile(db: Database): Profile | null {
     warningAcknowledgedAtMs: row.warningAcknowledgedAtMs,
     rowingDays: readRowingDays(row.rowingDays),
     easyRowLength: oneOf(row.easyRowLength, EASY_ROW_LENGTHS, 'easy_row_length'),
-    lastCasualRow: readLastCasualRow(row.lastCasualEffort, lastCasualLength),
+    lastCasualRow: readLastCasualRow(
+      oneOfOrNull(row.lastCasualEffort, CASUAL_EFFORTS, 'last_casual_effort'),
+      lastCasualLength,
+    ),
     soundMix: {
       sea: row.soundSea,
       drum: row.soundDrum,

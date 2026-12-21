@@ -1,4 +1,4 @@
-import { CASUAL_LENGTHS, type CasualEffort } from '../../../domain/profile/profile';
+import { CASUAL_EFFORTS, CASUAL_LENGTHS, type CasualEffort } from '../../../domain/profile/profile';
 import type { RowIdentity } from '../../../domain/rows/rowRecord';
 import { oneOf } from './values';
 
@@ -44,7 +44,7 @@ export function readIdentity(columns: IdentityColumns, where: string): RowIdenti
       }
       return {
         kind: 'casual',
-        effort: columns.casualEffort,
+        effort: oneOf(columns.casualEffort, CASUAL_EFFORTS, `${where}'s casual_effort`),
         length: oneOf(columns.casualLength, CASUAL_LENGTHS, `${where}'s casual_length`),
       };
     case 'free':

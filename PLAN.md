@@ -12,6 +12,67 @@ Goal: the M2 gate in `docs/plans/2026-10-29-001-feat-nor4x4-expo-rebuild-plan.md
 
 Each unit gets its own step here and your approval before its code. This section asks for approval of the order above and of M2a.
 
+### M2c · U10 casual rows (proposed 2026-12-20)
+
+**Goal:** plan a "Just row" row from an effort (Easy, Intermediate, Hard) and a length (20, 30, 45 or 60 min). Domain and data, plus two small gauge changes the casual row needs. No screens, no database change (the `rows` table already stores a casual row's effort and length).
+
+**Assumptions:**
+- The numbers are the coach packet's drafts (section 3): Easy 60–70%, Intermediate 70–80%, Hard 80–85% of max HR, with their perceived-effort words. A coach change is a data edit (KTD16).
+- Coaching mode (bpm or perceived effort) is an input, as in U9; choosing it from max HR and the medication answer is U12 (KTD21).
+- The scenes are set per effort (easy, swell, rough; R58). How swell and rough water look is the ink-wash scene's job (U18); today they row with the easy and work oar strokes.
+
+**Files:**
+- `src/content/efforts.ts`: each effort's zone, drum rate and rate band, scene, and perceived-effort level.
+- `src/domain/casual/planCasualRow.ts`: a 5′ warm-up (calm scene), one steady block for the rest, a 5′ cool-down (calm scene). It throws on an effort or length it doesn't know, rather than defaulting (the values reach it from saved data and the card).
+- `src/domain/session/sessionPlan.ts`: a segment can carry an `effortLevel` (easy, intermediate, hard), the level its zone is coached at in effort mode.
+- `src/features/rowing/effortGuide.ts` and `gaugeModel.ts`: the gauge picks the effort guide by the segment's level when it has one, by its type otherwise; and the R61 stop line shows for a Hard casual row as well as for a session with pushes.
+- Tests in `src/domain/casual/__tests__/`, `src/content/__tests__/` and the gauge tests.
+
+**Tests (from the rebuild plan's U10 list, plus):**
+- Intermediate, 30 min: warm-up 5′ (easy scene), steady 20′ at 70–80% (swell scene), cool-down 5′ (easy scene); at max HR 184 the gauge shows 129–147 bpm.
+- Hard, 20 min, effort mode: the gauge shows "7 of 10" and "a few words", and no bpm.
+- Easy, 60 min: a 50′ steady block, calm scene throughout.
+- An effort or length outside the lists throws.
+- All 12 effort-and-length pairs against a hand-checked fixture table, each one rowable.
+- Get seated shows the stop line for Hard, not for Easy or Intermediate.
+- The U9 easy rows' steady blocks show the Easy guide (see decision 1).
+
+**Checks:** typecheck, lint, Jest, and the 28 screenshots (the slice has no steady segment, so nothing on them should move).
+
+**Two decisions for you:**
+1. **A wording bug from U9 I'd fix here.** The gauge's guide for a `steady` segment says "5–6 of 10 · Short sentences". The coach packet gives that to Intermediate (70–80%); the 60–70% band U9's easy rows row at is "3–4 of 10 · talk in sentences". Nothing on screen uses steady segments yet, so no rower has seen it. **Recommended:** fix it as part of the effort levels above: U9's easy rows are tagged Easy, and the guides follow the coach table (Easy 3–4, Intermediate 5–6, Hard 7, pushes 7–8).
+2. **Drum rates per effort** aren't in the requirements. Draft: Easy 20 spm (aim 18–22, as easy rowing today), Intermediate 22 (20–24), Hard 24 (22–26), staying under the 24–28 ceiling the coach packet floats for beginner pushes (question 5). Marked draft for the coach.
+
+**Status (2026-12-20): approved with both recommendations; built on branch `u10-casual-rows`, not committed.**
+
+**Review (2026-12-21, Opus, Fable, Sonnet, Haiku; all fixes approved).**
+- **Act on, fixed:**
+  1. A spec's level could disagree with its key, which could silently drop R61's stop line. The spec no longer has a level; the block takes the effort picked, and `CasualEffort` is now `EffortLevel` (one list, `EFFORT_LEVELS`).
+  2. Any segment could carry a level. `TimedSegment` now lets only a `steady` block carry one, and a type test proves a push or warm-up can't.
+  3. Get seated read a Hard row as "An easy row at your own pace". A casual row is now described by its effort, for example "A hard 20′ row · 5′ warm-up first".
+- **Consider, done:**
+  - Casual Easy uses the easy rows' zone and drum (`EASY_ROWS.zone`, `EASY_RATE`), so one coach edit moves both.
+  - The casts in the effort and length checks are now `isCasualEffort` and `isCasualLength`.
+  - The spec's scene is limited to calm, swell or rough.
+  - `HARD` is renamed `PUSH` in `effortGuide.ts`.
+  - New tests: a real technique row through the gauge, a 20′ Hard row, heart-rate mode with no reading, and Get seated's summary and stop line for each effort.
+- **Left for U17–U18:** during a Hard block the gauge still reads "Steady" with the easy-coloured bar.
+
+**Second review (2026-12-21, Opus, Fable, Sonnet, Haiku; all fixes approved).**
+- **Act on, fixed:**
+  1. Get seated now shows the length picked on the card: "A hard 30′ row · 5′ warm-up first", not the 20′ middle block.
+  2. The type test proved less than claimed, because `timedSegment` returned the whole segment family. It now returns the exact kind asked for (`TimedSegmentOf<T>`), the casual block is built with it, and the test checks a push, a warm-up and a steady block that must compile.
+  3. The saved effort list had come from the gauge's coaching levels, so a new level would have changed what the database accepts. `CASUAL_EFFORTS` is its own list again; setting `effortLevel: effort` in the planner fails to compile if an effort isn't also a level.
+- **Consider, done:**
+  - Effort is now checked when read from the database (`oneOf` takes strings too), in rows and the profile, with tests that write a bad value past the CHECK.
+  - The Easy comment now names the shared zone and the shared drum separately.
+  - The summary's repeated check is gone.
+  - Tests use the effort, length and mode types, the screen test uses on-screen assertions, and a misnamed test is renamed.
+- **Checks:** tsc and lint clean, Jest 476, the 28 screenshots match. Breaking on purpose was caught each time: a level allowed on a push fails the type check, the summary using the block's length fails four tests, and reading effort unchecked fails two.
+- **Checks:** tsc and lint clean, Jest 474, the 28 screenshots match. Breaking on purpose was caught each time: a level on a push fails the type check, the stop line ignoring Hard fails a test, and the old summary fails four.
+- Built as planned. The fix for decision 1 is one line: a `steady` segment's guide is now the Easy one ("3–4 of 10 · Full sentences"), which is the band U9's easy rows row at; casual blocks carry their own level. The Hard casual guide is new draft copy: "7 of 10 · A few words", "Talk test: a few words at a time."
+- Checked before the reviews: tsc and lint clean; Jest 466. The steady guide back at 5–6, a Hard casual row not counted as hard, the gauge ignoring the effort level, and any length accepted each fail a test. All 28 screenshots match.
+
 ### M2b · U9 the Beginner voyage program (proposed 2026-12-19)
 
 **Goal:** generate the 23-session Beginner voyage as data, and build the session the rower rows from any of its entries. Domain and content only: no screens, no database change.

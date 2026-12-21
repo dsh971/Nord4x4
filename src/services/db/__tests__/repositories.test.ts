@@ -119,6 +119,17 @@ describe('the profile (U8)', () => {
     expect(countOf(connection, 'profile')).toEqual({ count: 1 });
   });
 
+  it('reports a last casual effort off the list as a corrupt file rather than reading it', async () => {
+    const { db, connection } = await openTestDatabase();
+    saveProfile(db, PROFILE);
+    connection.pragma('ignore_check_constraints = ON');
+    connection.exec("update profile set last_casual_effort = 'brutal'");
+
+    expect(() => readProfile(db)).toThrow(
+      'last_casual_effort holds brutal, not one of easy, intermediate, hard',
+    );
+  });
+
   it('refuses a sound level outside 0 to 1 when saving, not when reading', async () => {
     const { db } = await openTestDatabase();
     const tooLoud = { ...PROFILE, soundMix: { ...PROFILE.soundMix, sea: 1.5 } };
@@ -200,6 +211,20 @@ describe('rows and the route (U8, R54, R62)', () => {
       values (${voyageId}, ${identity}, 'casual', 1, '2025-12-15', 1, 'completed')`;
 
     expect(() => connection.exec(insert)).toThrow(/CHECK constraint failed: rows_identity/);
+  });
+
+  it('reports a saved casual effort off the list as a corrupt file rather than reading it', async () => {
+    const { db, connection } = await openTestDatabase();
+    const voyageId = startVoyage(db, STARTED_AT_MS);
+    saveRow(
+      db,
+      voyageId,
+      row({ row: { kind: 'casual', effort: 'easy', length: 30 }, path: 'casual' }),
+    );
+    connection.pragma('ignore_check_constraints = ON');
+    connection.exec("update rows set casual_effort = 'brutal'");
+
+    expect(() => readRows(db, voyageId)).toThrow(/casual_effort holds brutal, not one of easy/);
   });
 
   it('moves the ship one stop for a casual row, whatever its effort and length, but not for Row freely', async () => {

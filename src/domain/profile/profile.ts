@@ -6,13 +6,23 @@ export type RowingPath = (typeof ROWING_PATHS)[number];
 export const LEVELS = ['beginner', 'intermediate', 'expert'] as const;
 export type Level = (typeof LEVELS)[number];
 
-/** A casual row's effort (R57). */
+/** A casual row's effort (R57); each one coaches its block at the level of the same name. */
 export const CASUAL_EFFORTS = ['easy', 'intermediate', 'hard'] as const;
 export type CasualEffort = (typeof CASUAL_EFFORTS)[number];
+
+/** Whether a value is one of the casual efforts. */
+export function isCasualEffort(value: string): value is CasualEffort {
+  return (CASUAL_EFFORTS as readonly string[]).includes(value);
+}
 
 /** A casual row's length in minutes (R57). */
 export const CASUAL_LENGTHS = [20, 30, 45, 60] as const;
 export type CasualLength = (typeof CASUAL_LENGTHS)[number];
+
+/** Whether a value is one of the casual lengths, in minutes. */
+export function isCasualLength(value: number): value is CasualLength {
+  return (CASUAL_LENGTHS as readonly number[]).includes(value);
+}
 
 /** An easy row's length in minutes on the 4x4 path (R7). */
 export const EASY_ROW_LENGTHS = [20, 30, 45] as const;

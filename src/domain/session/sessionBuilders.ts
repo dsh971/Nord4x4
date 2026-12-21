@@ -6,6 +6,7 @@ import {
   type SessionPlan,
   type StrokeRateRange,
   type TimedSegment,
+  type TimedSegmentOf,
 } from './sessionPlan';
 import { MINUTE, SECOND } from '../time';
 
@@ -27,19 +28,21 @@ export const EASY_RATE: RowingRate = {
 };
 
 /** One timed segment, with the rate and scene its type rows at, aimed at `zone` if it has one. */
-export function timedSegment(
-  type: TimedSegment['type'],
+export function timedSegment<T extends TimedSegment['type']>(
+  type: T,
   durationMs: number,
   zone: HeartRateZone | null = null,
-): TimedSegment {
+): TimedSegmentOf<T> {
   const isWork = isWorkSegment(type);
-  return {
+  const segment: TimedSegment = {
     type,
     durationMs,
     targetZone: zone,
     ...(isWork ? PUSH_RATE : EASY_RATE),
     scene: isWork ? 'work' : type === 'rest' ? 'rest' : 'easy',
   };
+  // TypeScript can't narrow a conditional return type from `type`; the literal above is built from it.
+  return segment as TimedSegmentOf<T>;
 }
 
 /** The 10-minute warm-up of every hard session, with two 20 s pickups aimed at the pushes' zone (R10). */

@@ -8,6 +8,9 @@ export type SceneState = 'work' | 'rest' | 'horn' | 'easy' | 'swell' | 'rough';
 /** Whether coaching reads bpm or perceived effort (KTD21). */
 export type CoachingMode = 'hr' | 'effort';
 
+/** How hard a steady block is coached: it picks the effort-mode guide, and Hard shows the stop line (R57, R61). */
+export type EffortLevel = 'easy' | 'intermediate' | 'hard';
+
 /** A heart-rate target as a share of max HR, in percent. */
 export type HeartRateZone = {
   readonly lowPercentOfMax: number;
@@ -28,14 +31,30 @@ type SegmentBase = {
   readonly drill?: string;
 };
 
-/** A segment with a fixed length. */
-export type TimedSegment = SegmentBase & {
-  readonly type: Exclude<SegmentType, 'open'>;
+/** A steady block; a casual row's block carries its effort's level, other steady blocks coach as Easy. */
+export type SteadySegment = SegmentBase & {
+  readonly type: 'steady';
   readonly durationMs: number;
+  readonly effortLevel?: EffortLevel;
 };
 
+/** A timed segment other than a steady block, which can't carry an effort level. */
+export type UnleveledSegment = SegmentBase & {
+  readonly type: Exclude<SegmentType, 'open' | 'steady'>;
+  readonly durationMs: number;
+  readonly effortLevel?: never;
+};
+
+/** A segment with a fixed length. Only a steady block can carry an effort level. */
+export type TimedSegment = SteadySegment | UnleveledSegment;
+
+/** The timed segment of one type: a steady block, or another segment of exactly that type. */
+export type TimedSegmentOf<T extends TimedSegment['type']> = T extends 'steady'
+  ? SteadySegment
+  : UnleveledSegment & { readonly type: T };
+
 /** Row freely: one segment with no end, which counts time up (R52). */
-export type OpenSegment = SegmentBase & { readonly type: 'open' };
+export type OpenSegment = SegmentBase & { readonly type: 'open'; readonly effortLevel?: never };
 
 export type Segment = TimedSegment | OpenSegment;
 

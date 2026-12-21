@@ -1,10 +1,13 @@
 import { render, screen } from '@testing-library/react-native';
 
+import { CASUAL_EFFORT_SPECS } from '../../../content/efforts';
 import { SLICE_PLAN } from '../../../content/slicePlan';
+import { planCasualRow } from '../../../domain/casual/planCasualRow';
 import { ManualClock } from '../../../domain/session/clock';
 import type { Database } from '../../../services/db/database';
 import { startVoyage } from '../../../services/db/repositories/voyageRepository';
 import { openTestDatabase } from '../../../services/db/testing/openTestDatabase';
+import { STOP_LINE } from '../copy';
 import { RowingScreen } from '../RowingScreen';
 import { MINUTE } from '../../../domain/time';
 
@@ -54,4 +57,31 @@ describe('the rowing screen picking up a killed row (U8)', () => {
     expect(screen.getByText(/phone took the sound/)).toBeOnTheScreen();
     expect(screen.queryByText(/long press/)).toBeNull();
   });
+});
+
+describe('Get seated before a casual row (R57, R61)', () => {
+  it.each([
+    ['hard', 'A hard 30′ row · 5′ warm-up first', true],
+    ['intermediate', 'An intermediate 30′ row · 5′ warm-up first', false],
+    ['easy', 'An easy 30′ row · 5′ warm-up first', false],
+  ] as const)(
+    'reads a %s row by its effort, with the stop line for Hard only',
+    async (effort, summary, hasStopLine) => {
+      await render(
+        <RowingScreen
+          plan={planCasualRow(effort, 30, 'hr', CASUAL_EFFORT_SPECS)}
+          heartFeed={null}
+          pace={{ clock: new ManualClock(), isSoundOn: false }}
+          onDone={() => undefined}
+        />,
+      );
+
+      expect(screen.getByText(summary)).toBeOnTheScreen();
+      if (hasStopLine) {
+        expect(screen.getByText(STOP_LINE)).toBeOnTheScreen();
+      } else {
+        expect(screen.queryByText(STOP_LINE)).not.toBeOnTheScreen();
+      }
+    },
+  );
 });

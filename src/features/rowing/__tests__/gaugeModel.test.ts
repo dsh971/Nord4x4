@@ -1,17 +1,24 @@
+import type { CasualEffort, CasualLength } from '../../../domain/profile/profile';
+import { CASUAL_EFFORT_SPECS } from '../../../content/efforts';
 import { SLICE_PLAN } from '../../../content/slicePlan';
+import { BEGINNER_PROGRAM, BEGINNER_VOYAGE } from '../../../content/voyages/beginner';
+import { planEasyRow } from '../../../domain/program/planSession';
+import { planCasualRow } from '../../../domain/casual/planCasualRow';
 import { ManualClock } from '../../../domain/session/clock';
 import { timedSegment } from '../../../domain/session/sessionBuilders';
 import { calledWorkAt, createSessionMachine } from '../../../domain/session/sessionMachine';
 import {
   segmentTimings,
+  type CoachingMode,
   type SessionPlan,
   type TimedSegment,
 } from '../../../domain/session/sessionPlan';
 import { sceneStateAt, toSceneTimeline } from '../../../services/scene/sceneModel';
 import { COOL_DOWN_LINE } from '../copy';
-import { EFFORT_GUIDES } from '../effortGuide';
+import { EFFORT_GUIDES, EFFORT_GUIDES_BY_LEVEL } from '../effortGuide';
 import {
   describeGauge,
+  isHardSession,
   formatClock,
   spokenLength,
   formatGaugeClock,
@@ -29,7 +36,11 @@ import {
 } from '../../../dev/rowingStates/sliceMoments';
 import { MINUTE, SECOND } from '../../../domain/time';
 
-function gaugeAt(sessionMs: number, plan: SessionPlan = SLICE_PLAN, input = heart(159)) {
+function gaugeAt(
+  sessionMs: number,
+  plan: SessionPlan = SLICE_PLAN,
+  input: Parameters<typeof describeGauge>[2] = heart(159),
+) {
   return describeGauge(plan, machineAt(sessionMs, plan).snapshot(), input);
 }
 
@@ -271,5 +282,83 @@ describe('formatClock', () => {
     expect(formatClock(107_200)).toBe('1:48');
     expect(formatClock(1)).toBe('0:01');
     expect(formatClock(0)).toBe('0:00');
+  });
+});
+
+describe('casual rows on the gauge (R57, R61)', () => {
+  const casual = (effort: CasualEffort, coachingMode: CoachingMode, length: CasualLength = 30) =>
+    planCasualRow(effort, length, coachingMode, CASUAL_EFFORT_SPECS);
+
+  it('shows an Intermediate block’s zone in bpm when max HR is known: 129–147 at max 184', () => {
+    const body = gaugeAt(10 * MINUTE, casual('intermediate', 'hr'), heart(135))?.body;
+    expect(body).toMatchObject({ kind: 'heart', target: { lowBpm: 129, highBpm: 147 } });
+  });
+
+  it('coaches a Hard block by effort as "7 of 10, a few words", with no bpm', () => {
+    const body = gaugeAt(10 * MINUTE, casual('hard', 'effort'), null)?.body;
+    expect(body).toEqual({ kind: 'effort', guide: EFFORT_GUIDES_BY_LEVEL.hard });
+    expect(EFFORT_GUIDES_BY_LEVEL.hard).toMatchObject({ effort: '7', speech: 'A few words' });
+  });
+
+  it('coaches each casual effort at its own level', () => {
+    const guideAt = (plan: SessionPlan) => {
+      const body = gaugeAt(10 * MINUTE, plan, null)?.body;
+      return body?.kind === 'effort' ? body.guide.effort : undefined;
+    };
+    expect(
+      [casual('easy', 'effort'), casual('intermediate', 'effort'), casual('hard', 'effort')].map(
+        guideAt,
+      ),
+    ).toEqual(['3–4', '5–6', '7']);
+  });
+
+  it('coaches every drill of a real technique row as Easy, under its drill name', () => {
+    const entry = BEGINNER_VOYAGE.find((candidate) => candidate.kind === 'easy');
+    if (entry?.kind !== 'easy') throw new Error('The voyage has no easy row');
+    const plan = planEasyRow(entry, BEGINNER_PROGRAM, {
+      coachingMode: 'effort',
+      easyRowLength: 30,
+      format: 'technique',
+    });
+    const gauges = segmentTimings(plan).map(({ startMs }) => gaugeAt(startMs + SECOND, plan, null));
+    expect(gauges.map((gauge) => gauge?.eyebrow)).toEqual([
+      'Steady',
+      'Pause at the finish',
+      'Legs only',
+      'Legs and body',
+      'Full stroke',
+    ]);
+    const bodies = gauges.map((gauge) => gauge?.body);
+    expect(bodies).toEqual(bodies.map(() => ({ kind: 'effort', guide: EFFORT_GUIDES.steady })));
+    expect(EFFORT_GUIDES.steady.effort).toBe('3–4');
+  });
+
+  it('coaches a 20′ Hard row’s 10′ block as "7 of 10"', () => {
+    const plan = casual('hard', 'effort', 20);
+    expect(segmentTimings(plan)[1]).toMatchObject({ startMs: 5 * MINUTE, endMs: 15 * MINUTE });
+    const body = gaugeAt(14 * MINUTE, plan, null)?.body;
+    expect(body).toEqual({ kind: 'effort', guide: EFFORT_GUIDES_BY_LEVEL.hard });
+  });
+
+  it('falls back to the effort’s own guide in heart-rate mode while no reading has come in', () => {
+    expect(gaugeAt(10 * MINUTE, casual('intermediate', 'hr'), null)?.body).toEqual({
+      kind: 'effort',
+      guide: EFFORT_GUIDES_BY_LEVEL.intermediate,
+    });
+  });
+
+  it('describes a casual row on Get seated by its effort and the length picked, never a Hard one as easy', () => {
+    expect(summarizePlan(casual('hard', 'hr'))).toBe('A hard 30′ row · 5′ warm-up first');
+    expect(summarizePlan(casual('intermediate', 'hr', 20))).toBe(
+      'An intermediate 20′ row · 5′ warm-up first',
+    );
+    expect(summarizePlan(casual('easy', 'hr', 60))).toBe('An easy 60′ row · 5′ warm-up first');
+  });
+
+  it('counts a Hard casual row as hard, for the stop line, and not the gentler efforts', () => {
+    expect(isHardSession(casual('hard', 'hr'))).toBe(true);
+    expect(isHardSession(casual('intermediate', 'hr'))).toBe(false);
+    expect(isHardSession(casual('easy', 'hr'))).toBe(false);
+    expect(isHardSession(SLICE_PLAN)).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import { calledWorkAt, type SessionSnapshot } from '../../domain/session/session
 import {
   isWorkSegment,
   segmentTimings,
+  type EffortLevel,
   workPositionAt,
   type SegmentTiming,
   type SegmentType,
@@ -12,7 +13,7 @@ import {
 import type { BarKind, BarSegment } from '../../design/components/SegmentBars';
 import type { ZoneState } from '../../design/components/ZoneChip';
 import { COOL_DOWN_LINE } from './copy';
-import { EFFORT_GUIDES, type EffortGuide } from './effortGuide';
+import { EFFORT_GUIDES, EFFORT_GUIDES_BY_LEVEL, type EffortGuide } from './effortGuide';
 
 /** Live heart rate for the gauge: the latest bpm, the max it is judged against, and the ease-off glow. */
 export type HeartInput = {
@@ -151,7 +152,13 @@ export function describeGauge(
   const body: GaugeModel['body'] =
     plan.coachingMode === 'hr' && heart !== null
       ? describeHeart(timing, snapshot.sessionElapsedMs - timing.startMs, heart)
-      : { kind: 'effort', guide: EFFORT_GUIDES[segment.type] };
+      : {
+          kind: 'effort',
+          guide:
+            segment.effortLevel === undefined
+              ? EFFORT_GUIDES[segment.type]
+              : EFFORT_GUIDES_BY_LEVEL[segment.effortLevel],
+        };
 
   return {
     segmentType: segment.type,
@@ -230,9 +237,9 @@ export function progressBarsOf(plan: SessionPlan): BarSegment[] {
   );
 }
 
-/** Whether a plan holds pushes: R61's stop line shows before every hard session. */
+/** Whether a plan holds pushes or a Hard casual block: R61's stop line shows before either. */
 export function isHardSession(plan: SessionPlan): boolean {
-  return plan.segments.some((segment) => segment.type === 'push');
+  return plan.segments.some((segment) => segment.type === 'push' || segment.effortLevel === 'hard');
 }
 
 const COUNT_WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
@@ -251,7 +258,7 @@ export function summarizePlan(plan: SessionPlan): string {
   const pushes = timings.filter(({ segment }) => segment.type === 'push');
   const firstPush = pushes[0];
   if (firstPush === undefined || firstPush.endMs === null) {
-    return 'An easy row at your own pace';
+    return summarizeRowWithoutPushes(timings);
   }
   const count = countWord(pushes.length);
   const pushMinutes = (firstPush.endMs - firstPush.startMs) / 60_000;
@@ -268,4 +275,23 @@ export function summarizePlan(plan: SessionPlan): string {
       ? ''
       : `, with ${pickups === 1 ? 'one pickup' : `${countWord(pickups).toLowerCase()} pickups`}`;
   return `${pushText} · ${warmUpMinutes}′ warm-up first${pickupText}`;
+}
+
+const LEVEL_PHRASES: Record<EffortLevel, string> = {
+  easy: 'An easy',
+  intermediate: 'An intermediate',
+  hard: 'A hard',
+};
+
+// A casual row reads by its effort and the whole length picked on the card (R57); any other row
+// without pushes (an easy row, Row freely) is an easy row at the rower's own pace.
+function summarizeRowWithoutPushes(timings: readonly SegmentTiming[]): string {
+  const lastTiming = timings.at(-1);
+  for (const { segment, startMs } of timings) {
+    if (segment.effortLevel !== undefined && lastTiming?.endMs != null) {
+      const rowText = `${LEVEL_PHRASES[segment.effortLevel]} ${lastTiming.endMs / 60_000}′ row`;
+      return startMs <= 0 ? rowText : `${rowText} · ${startMs / 60_000}′ warm-up first`;
+    }
+  }
+  return 'An easy row at your own pace';
 }

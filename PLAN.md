@@ -12,6 +12,200 @@ Goal: the M2 gate in `docs/plans/2026-10-29-001-feat-nor4x4-expo-rebuild-plan.md
 
 Each unit gets its own step here and your approval before its code. This section asks for approval of the order above and of M2a.
 
+### M2d · U11 next session, long breaks and voyage progress (proposed 2026-12-21)
+
+**Goal:** given what the rower has rowed, decide what to row next on the 4x4 path, handle long breaks, track the ship on both paths, and end voyages (R5, R9, R12, R20–R22, R48, R49, R54, R56, R59, R60, R62).
+
+**Scope:** domain logic only, under `src/domain/schedule/`. There are no screens and no database changes. Home (U14) and Settings (U15) will feed it from the database and show its answers.
+
+**How it works: replay the history.** One pure function, `voyageState(history, today)`, replays the rower's history in order and returns the state home needs. Nothing is stored that the history can't rebuild, so a killed app or a changed answer can't leave the plan out of step with the rows.
+- **The history** is a list of dated events:
+  - each saved row: its day, identity, path and outcome (from the rows table);
+  - each answer to the long-break question: "Pick up" or "Ease back in";
+  - each path switch.
+
+  Answers and switches aren't stored anywhere yet. Their table comes with the screens that make them (U14, U15). U11 only defines their shape.
+- **The plan is a queue** of voyage sessions, starting as all 23 in order.
+  - A completed row of the session at the front removes it.
+  - A Partly rowed one leaves it in place (R54).
+  - "Ease back in" puts the previous plan week's sessions in front of the waiting one (R60).
+  - A 28-day break rewinds the queue to the start of the plan week two before the waiting one: week 5 goes back to week 3 (R60).
+- **What it returns:**
+  - **The waiting session:** the front of the queue, and the rowing day it has waited since, for "Waiting from Wed" (R21).
+  - **Today's session**, after the spacing rule (R9). If yesterday's row was a hard session and the waiting one is hard, today gets the next easy row in the queue instead, and the hard session stays at the front. If no easy row is left, today suggests rest or Row freely.
+  - **Whether a plan session can still be rowed today.** It can't once a plan session was completed today (R21). A Partly rowed one can be tried again the same day.
+  - **Whether today is a rowing day,** for the rest-day state and "Row it now" (R49).
+  - **The long-break question,** if due: after 7–13 days without a completed plan or casual row the default is "Pick up", and after 14–27 days it's "Ease back in". At 28 days or more there's no question: the rewind and the safety warning (R5) are due. Row freely doesn't count toward or reset the gap (R20), and the casual path never asks.
+  - **The ship:** stops are completed plan and casual rows (R54, R56, R62). The route's length is the number of stops at landfall.
+  - **This week's tally,** Monday to Sunday: completed rows, Partly rowed and Row freely (R20, R48, R62).
+  - **Landfall:** on the 4x4 path, the last plan session completed offers a repeat or Just row (R22). On the casual path, the 23rd completed row reaches Reykjavík and offers a new voyage (R62).
+- **Switching paths (R59):** switching to 4x4 starts the plan at week 1 with the ship where it is, and the route stretches so landfall comes at the plan's end. Switching to Just row changes nothing else.
+
+**Files:**
+- `src/domain/schedule/calendar.ts`: local days, weekdays and Monday-to-Sunday weeks.
+- `src/domain/schedule/planQueue.ts`: the queue and the history replay.
+- `src/domain/schedule/longBreak.ts`: the gap and the question.
+- `src/domain/schedule/voyageState.ts`: today's session, the tally, the ship and landfall.
+- Their tests, with one fixture of a full eight-week voyage that has two missed sessions, a 10-day and a 30-day break, and a casual voyage of 23 rows with one Partly rowed.
+
+**Tests** (the rebuild plan's list):
+- **Missed sessions and spacing:**
+  - AE5: a missed Wednesday easy row is Saturday's session, nothing doubles up, and the ship hasn't moved.
+  - AE6: a hard session Monday and a waiting hard session Tuesday give the next easy row Tuesday, and the hard session comes after it.
+  - With no easy row left after yesterday's hard session, today suggests rest or Row freely.
+- **Rowing days:**
+  - AE17: days Mon/Wed/Sat, onboarding on a Tuesday: "Row it now" offers session 1, rowing it moves the ship, and Wednesday shows session 2.
+  - A second plan session the same day isn't offered.
+  - A row started at 23:50 belongs to that day.
+- **Long breaks:**
+  - AE15: 8 days away defaults to "Pick up". Either answer leaves the ship in place, and "Ease back in" puts the previous week first.
+  - 20 days away defaults to "Ease back in".
+  - AE18: 30 days away in week 5 resumes at week 3, with the warning due.
+  - 6 days away doesn't ask, and Row freely doesn't reset the gap.
+- **The ship and landfall:**
+  - AE11: a Partly rowed session stays next, the ship doesn't move, and the tally counts it.
+  - AE12: a 20′ Easy and a 60′ Hard casual row each move the ship one stop.
+  - AE14: switching casual to 4x4 three stops along keeps the ship there and starts week 1.
+  - The 23rd completed casual row reaches landfall.
+
+**Assumptions** (say if any is wrong):
+- "Short on time" and the fifth push are saved under the hard session's own index, so they complete it (R12).
+- The benchmark row isn't hard for the spacing rule: it's rowed at a fixed 20 spm.
+- "Ease back in" in week 1 has no previous week, so it starts week 1 over from its first session.
+
+**Decisions for you:**
+1. **When the 4x4 voyage ends if sessions were repeated.** "Ease back in" and the 28-day rewind add real rows that move the ship (R60), so the ship could reach 23 stops before the plan is finished.
+   - **A (recommended):** landfall comes when the plan's last session is rowed, and the route stretches by the repeated rows. This matches how R59 stretches the route when switching paths.
+   - **B:** landfall at 23 stops, even with plan sessions left.
+2. **Whether a Partly rowed hard session yesterday counts for the spacing rule.** R9 says "last row was a hard session".
+   - **A (recommended):** it counts, so no hard session falls the day after hard work, even unfinished.
+   - **B:** only a completed hard session counts.
+
+**Checks:** typecheck, lint, Jest with the fixtures above, and a break-on-purpose check for each rule. No screen changes, so the 28 screenshots must stay the same.
+
+**Status (2026-12-21): approved with both decisions A (landfall at the plan's end, so repeats stretch the route; a Partly rowed hard session counts for spacing). Built on branch `u11-next-session`, not committed.**
+- `calendar.ts`, `longBreak.ts`, `planQueue.ts` (the replay, as `replayVoyage`) and `voyageState.ts`, with tests. The plan's file list said `nextSession.ts` and `voyageProgress.ts`; both live in `voyageState.ts`, which answers them together from one replay.
+- **Checks:** tsc and lint clean, Jest 505 (29 new), the 28 screenshots match.
+- **The full-voyage test** rows Mon/Wed/Sat as home offers. It misses two rowing days, eases back in after a 10-day break, accepts the warning after a 30-day one, and makes landfall at the plan's end with the route stretched. It never has two rows on one day or hard sessions on consecutive days.
+- **Breaking on purpose was caught each time:**
+  - only completed hard sessions counting for spacing;
+  - no spacing rule;
+  - Row freely resetting the gap;
+  - easing back in keeping this week's rows;
+  - two plan sessions a day;
+  - a route that never stretches;
+  - a break applied twice. That one first passed, because a second ease-back-in in week 1 adds nothing, so its test now starts from week 3.
+
+**Review (2026-12-21, Opus, Fable, Sonnet, Haiku; all fixes approved, all three decisions A).**
+- **Act on, fixed.** The break logic is now one explicit state: the day of the plan's last completed row, plus how far the break since then was applied (an answered question, or a rewind).
+  1. An unanswered question used to show the plan as "Pick up", then a row applied the default "Ease back in" under it. Today's plan now already follows the default, so a row rows what was shown, and an answer changes it.
+  2. A Partly rowed row during a break used to switch off every later break. Now a longer break still applies: 8 days and a Partly rowed row, then 30 days, rewinds and shows the warning.
+  3. An answer recorded after the day's row used to linger and silently answer the next break. An answer now applies only to an open question. Events carry `atMs` and replay in time order.
+  4. Home asked how to resume before the plan had a completed row. There's no gap now until the first one, and a switch to 4x4 starts fresh.
+  5. The full-voyage test is now strong enough to fail.
+     - It rows Mon/Tue/Fri and stops a Monday hard session early, so Tuesday's swap happens.
+     - It answers and rows on the same day.
+     - It checks the session after each break and the exact number of stops.
+     - It now fails by itself when the spacing rule is removed.
+  6. `VoyageState` is one shape per path and stage, with the plan only on a 4x4 voyage underway.
+- **Decisions:**
+  1. Any session that isn't hard can stand in for spacing, the benchmark included. Rest comes only when all that's left is hard.
+  2. Both landfall choices start a new voyage. The replay throws on an event after landfall, and a path switch is the Settings one.
+  3. Events replay by start time. A "today" earlier than the last row's day is taken as that day, and the replay still throws on what can't happen.
+- **Consider, done:**
+  - A row on the wrong path is refused.
+  - 31 February is refused rather than turned into 3 March.
+  - `LocalDay` lives with `localDayOf`, and `RowRecord.day` uses it.
+  - "Waiting from" restarts at a break.
+  - The weekly tally is `rowsInWeekOf` over every voyage's rows, outside `voyageState`.
+  - The silent fallbacks are gone, and the casual route's length comes from the voyage.
+  - The replay returns an explicit object.
+  - A queue test checks order and no repeats after easing back in and a rewind.
+- **Checks:** tsc and lint clean, Jest 513 (37 in `schedule`), the 28 screenshots match.
+- **Breaking on purpose was caught each time:**
+  - the preview skipping the default;
+  - no escalation to a rewind;
+  - an answer applied with no question open;
+  - the gap counted from the start;
+  - no spacing rule;
+  - the benchmark not swappable;
+  - events in listed order;
+  - today not clamped;
+  - two plan sessions a day;
+  - a row on the wrong path accepted.
+
+**Second review (2026-12-21, Opus, Fable, Sonnet, Haiku; all fixes approved, both decisions A).** Three reviewers confirmed the main bug by running the real code.
+- **Act on, fixed.** The plan now keeps the queue as it stood after the last completed row (`base`). Each day's queue is worked out from `base`, that day's break, and the rower's answer, and is never written back until a completed row. So a longer break replaces a shorter one instead of stacking on it.
+  1. A Row freely row on the casual path threw "saved on the casual path". Free rows now return before the path check.
+  2. "Ease back in" then 28 days rewound from the eased week: week 5 went to week 2, and a rowed session was skipped. The rewind now counts from the session waiting before the break.
+  3. A Partly rowed row on the return day after 28 days made the warning stop being due. The break now stays shown until a completed row, and the warning is due from the break's start day plus 28, not worked out backwards from "waiting from".
+  4. Any event after landfall threw. Now only a row that moves the ship does. Row freely, an answer or a switch at landfall change nothing, because the next voyage carries the path.
+  5. When dates go backwards, the last completed day and "waiting from" now only move forward.
+  6. **Tests:**
+     - The queue test checks the exact queue.
+     - The simulation answers "Pick up" once and "Ease back in" once, rewinds once, and checks hand-worked sessions, breaks, and the warning being due.
+- **Decisions:**
+  1. A Partly rowed row uses the shown default for that row only. The question stays open until answered or a completed row, so the 14-day default and a later answer still apply.
+  2. A row of the session waiting before the break counts that break as "Pick up", because the rower rowed what home showed before the break began (a row started just after midnight).
+- **Consider, done:**
+  - The replay refuses a row home didn't offer (only the waiting session or the spacing swap) and a second completed plan session on one day.
+  - The spacing check uses the throwing lookup.
+  - The break's choice can't be `null`.
+  - The landfall error reads properly.
+- **Noted for later:**
+  - A branded `LocalDay` type, checked where rows are read (U14).
+  - A change to rowing days re-derives past missed days (U15 to decide).
+  - Home must catch a history that can't be replayed instead of crashing (U14).
+  - "Row it now" and today's session should use one index (U14).
+- **Checks:** tsc and lint clean, Jest 519 (43 in `schedule`), the 28 screenshots match.
+- **Breaking on purpose was caught each time:**
+  - free rows checked for path and landfall;
+  - the rewind stacked on the eased week;
+  - a Partly rowed row settling the question;
+  - the warning due a day early;
+  - any event after landfall throwing;
+  - the last completed day moving back;
+  - no midnight rule;
+  - two sessions a day accepted;
+  - an unoffered session accepted.
+
+**Third review (2026-12-21, Opus, Fable, Sonnet, Haiku; all fixes approved, both decisions A).** Opus and Fable confirmed both bugs by running the real code; all four checked the hand-worked simulation numbers.
+- **Act on, fixed:**
+  1. **The midnight rule refused rows it should accept, and accepted rows it should refuse.**
+     - It refused three rows home really offered the evening before: day 27's eased week once day 28 rewinds, any row after an answer, and a spacing swap that changed overnight. Each locked the voyage.
+     - It also accepted the old waiting session on any day of a break, which skipped the rewind and the warning.
+     - The replay's offered check ignored spacing.
+
+     **Now:** one function, `offerOn`, decides what home offers on a day, spacing and one-a-day included. Home's `today` comes from it, and a row counts if it was offered on its start day or the day before. The plan then follows the queue that offered it. This replaces the narrower rule from round 2's decision 2.
+  2. **A completed repeat moved the queue's front back,** so a later rewind went back too far and dropped sessions rowed before it. Breaks now count from the rower's place, the lowest session never completed, and the rewound weeks come back whole.
+  3. **Tests added:**
+     - both overnight changes, with and without an answer;
+     - a swap;
+     - the 60-day row refused;
+     - hard after hard refused;
+     - a rewind after a rowed repeat, and after an earlier rewind;
+     - an unanswered question turning into a rewind.
+
+     The switch test now tests stretching.
+- **Decisions:**
+  1. Offered today or yesterday (above).
+  2. A switch to Just row counts only the plan as it stood after the last completed row.
+- **Consider, done:**
+  - "Waiting from" counts again from the first answer or row during a break.
+  - A Partly rowed row after landfall changes nothing.
+  - The simulation's comment says 32 days.
+- **Dismissed:** two completed sessions on one local day after flying west. Home shows "already rowed today" then, so it never offers the second, and the replay is right to refuse it.
+- **Noted for U14:** three near-identical break types, and the landfall rule written twice.
+- **Checks:** tsc and lint clean, Jest 527 (51 in `schedule`), the 28 screenshots match.
+- **Breaking on purpose was caught each time:**
+  - no day-before offer;
+  - unoffered rows accepted;
+  - breaks counted from the queue front;
+  - a switch taking unsettled repeats;
+  - a Partly rowed row after landfall throwing;
+  - "waiting from" never counting in a break;
+  - two sessions a day accepted.
+
 ### M2c · U10 casual rows (proposed 2026-12-20)
 
 **Goal:** plan a "Just row" row from an effort (Easy, Intermediate, Hard) and a length (20, 30, 45 or 60 min). Domain and data, plus two small gauge changes the casual row needs. No screens, no database change (the `rows` table already stores a casual row's effort and length).

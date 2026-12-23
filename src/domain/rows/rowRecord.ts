@@ -1,6 +1,7 @@
 import type { CasualEffort, CasualLength, RowingPath } from '../profile/profile';
 import type { SessionCheckpoint } from '../session/checkpoint';
 import type { RowOutcome } from '../session/outcome';
+import type { LocalDay } from './localDay';
 
 /** The kinds of row: a voyage session, a casual row, or Row freely. */
 export const ROW_KINDS = ['voyage', 'casual', 'free'] as const;
@@ -25,7 +26,7 @@ export type RowRecord = {
   /** Wall-clock ms when the row started. */
   readonly startedAtMs: number;
   /** The device's local calendar day the row started on, `YYYY-MM-DD` (R62). */
-  readonly day: string;
+  readonly day: LocalDay;
   /**
    * Null when the row had no planned length: Row freely, or a row a killed app left that didn't fit
    * its plan (U8), so its length isn't known.

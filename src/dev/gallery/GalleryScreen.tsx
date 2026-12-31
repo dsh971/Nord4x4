@@ -8,7 +8,8 @@ import { ProgressStrip } from '../../design/components/ProgressStrip';
 import type { BarSegment } from '../../design/components/SegmentBars';
 import { ShipIcon } from '../../design/components/ShipIcon';
 import { Text } from '../../design/components/Text';
-import { ZoneChip, type ZoneState } from '../../design/components/ZoneChip';
+import { ZoneChip } from '../../design/components/ZoneChip';
+import type { ZoneState } from '../../domain/heart/zoneState';
 import { colors, radius, space, type ColorRole } from '../../design/tokens';
 import { MINUTE } from '../../domain/time';
 

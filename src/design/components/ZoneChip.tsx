@@ -1,10 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
 import { colors, radius, space, type ColorRole, type TextColorRole } from '../tokens';
+import type { ZoneState } from '../../domain/heart/zoneState';
 import { Text } from './Text';
-
-/** The heart-rate zone states the gauge can show (R50). */
-export type ZoneState = 'inZone' | 'easeOff' | 'build' | 'recovering';
 
 type ChipLook = { label: string; word: string; surface: ColorRole; text: TextColorRole };
 

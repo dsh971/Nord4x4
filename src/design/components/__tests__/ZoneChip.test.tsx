@@ -2,7 +2,8 @@ import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { contrastRatio } from '../../contrast';
-import { ZoneChip, type ZoneState } from '../ZoneChip';
+import type { ZoneState } from '../../../domain/heart/zoneState';
+import { ZoneChip } from '../ZoneChip';
 
 describe('ZoneChip', () => {
   it.each<[ZoneState, string, string]>([

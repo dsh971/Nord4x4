@@ -33,7 +33,11 @@ export type SessionSoundCues = {
   playEaseOff(sessionMs: number): void;
 };
 
-/** A heart-rate feed: the reading at a moment of the session, or null with no strap on. */
+/**
+ * A heart-rate feed: the strap's newest reading at a moment of the session, or null with no strap on,
+ * no skin contact, or no new reading since the last call. Repeating an old reading would let one
+ * stale value pass as a sustained rate (R37) and fill gaps that judging treats as having no reading.
+ */
 export type HeartFeed = {
   readonly feed: (sessionMs: number) => HeartRateReading | null;
   readonly maxHeartRate: number;

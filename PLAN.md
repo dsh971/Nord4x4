@@ -12,6 +12,73 @@ Goal: the M2 gate in `docs/plans/2026-10-29-001-feat-nor4x4-expo-rebuild-plan.md
 
 Each unit gets its own step here and your approval before its code. This section asks for approval of the order above and of M2a.
 
+### M2e · U12 heart-rate model and coaching mode (proposed 2026-12-22)
+
+**Goal:** turn heart readings into zones, push scores and max-HR proposals, and decide whether bpm or effort leads a row (R4, R30, R35–R37, R50, R57, KTD21). Domain code only, in `src/domain/heart/`: no screens, no tables.
+
+**What already exists, from M1:** ease-off (`easeOff.ts`, R36), and inside `features/rowing/gaugeModel.ts` the bpm band and the zone chip ("In zone", "Build ▼", "Recovering", "Ease off ▲"). Samples are stored on the session clock, the same clock as the plan's segments, so they line up with pushes.
+
+**Steps (one PR):**
+1. **`zones.ts`:** the bpm band of a zone at a given max (rounded), and `estimateMaxHeartRate(age)` = round(208 − 0.7 × age). Age 34 gives 184: Steady and Easy 110–129, Intermediate 129–147, Hard 147–156.
+2. **`zoneState.ts`:** the zone chip rule moves here from the gauge, unchanged; the gauge calls it. "Build ▼" never in a push's first 90 s, in pushes under 3 min, or with an estimated max (R50).
+3. **`coachingMode.ts`:** one function, `coachingModeFor({ maxHeartRate, takesHeartRateMedication, hasStrap, voyageWeek })`. Effort when there's no strap, medication is "yes", max is estimated from age, or it's week 1–4 of the Beginner voyage (R30, KTD21 as revised 2026-11-20); otherwise `hr`. A casual row passes no week (R57). A strap lost mid-row is already handled live by the gauge.
+4. **`scoring.ts`:** time in zone for each push (R35). Pushes of 4 min or more are judged on their final 3 min, 3–4 min on their final half, under 3 min not scored. Each sample counts until the next one, up to the 5 s gap ease-off already uses; longer gaps are time with no reading, not time out of zone.
+5. **`maxHr.ts`:** max-HR proposals (R37).
+   - **Raise:** the highest bpm held above the stored max for at least 5 s in a row; a shorter spike proposes nothing. A sustained 190 against 184 proposes 190.
+   - **Lower:** after three hard sessions in a row miss the push zone (decision 2).
+6. `effortGuide.ts` stays in `features/rowing/`: only the gauge reads it, and moving it buys nothing.
+
+**Who calls these later:** onboarding uses the estimate (U13), home and the planners use the coaching mode (U14), session complete offers the proposals (U19).
+
+**Tests:** the rebuild plan's U12 scenarios plus AE1, AE7, AE13 and AE19, and a hand-computed fixture session for scoring. The gauge tests and all 28 screenshots must stay the same after step 2.
+
+**Decisions:**
+1. **Estimated max and coaching mode.** The rebuild plan's U12 says an estimated max "still allows HR". R30 and KTD21 were revised on 2026-11-20 to make it effort. **Recommended: follow R30**, the newer decision. "Build ▼" stays off with an estimated max either way.
+2. **What a "miss" is, and how far to lower** (R37 doesn't say; draft for the coach):
+   - A hard session misses when less than half of its scored push time reaches the push zone's lower edge.
+   - The proposal lowers max so that the session's median scored bpm sits on that lower edge, taking the highest of the three sessions, so it lowers the least.
+   - Sessions with no heart readings (no strap) neither count nor break the run of three.
+
+**Status (2026-12-23): approved with both recommendations (estimated max means effort; the draft miss rule); built on branch `u12-heart-model`; all four four-model reviews' fixes are in; not yet committed.**
+
+- **Built:** `zones.ts`, `zoneState.ts`, `coachingMode.ts`, `scoring.ts`, `maxHr.ts` in `src/domain/heart/`. The gauge now uses `bpmBandOf` and `zoneStateOf`; `ZoneState` moved from the design layer to `zoneState.ts`, so domain code never imports design.
+- **One choice made while building:** a reading counts until the next one only if that comes within 5 s, the gap ease-off already uses. A reading with no next one in time holds for no time, so one stray reading before the strap goes quiet can't count as 5 s in zone or as a sustained high.
+- **Checks:** typecheck and lint clean; Jest 554 (36 heart tests, plus an AE7/AE13 gauge test); all 28 screenshots unchanged. Each of these fails a test when broken on purpose: an estimated max allowing bpm, an unanswered medication question allowing bpm, judging the whole push, holding readings across gaps, exactly half counting as a miss, spikes counting as sustained, lowering by the most, sessions without readings breaking the run, Build with an estimated max.
+
+- **First review (2026-12-23), fixed:**
+  1. **A sparse row no longer counts as a miss.** A hard session is judged only when readings cover at least half its judged push time; otherwise it's `notJudged` and neither counts toward three misses nor breaks the run.
+  2. **One pass, weighted by time.** The implied max is the time-weighted median of the held readings in the judged windows, the same data the score uses. The upper median at an exact half keeps "half reached the zone" a pass.
+  3. **Misses are decided at the current max** (decision 1, A). A judged session keeps only its unrounded implied max; it's a miss when that is below the max it's compared with, which is the approved rule. **For U19:** the caller passes only sessions since max last changed or a lowering was declined, so old misses can't fire again.
+  4. **The week 1–4 rule is tied to the Beginner voyage.** Coaching mode takes the row as casual, or a voyage session with its level and week, so it can't be left out and default to bpm.
+  - **Raise cap** (decision 2, A, draft for the coach): a raise is at most 20 bpm above max. A reading past the cap breaks a run, like a gap, so a strap glitch to 240 suggests nothing.
+  - **Checks:** typecheck and lint clean; Jest 557. Each fails a test when broken on purpose: weighting by count, dropping the half-coverage check, the lower median, dropping the cap, the cutoff for any level. Deciding a miss with "at or below" instead of "below" gives the same suggestions, since an equal result is then the gentlest and lowers nothing.
+  - **Not done:** the review's Consider items (the pause joining runs, medication suppressing suggestions, moving `heldReadings` to its own module, `judgedPartOf` returning a number).
+
+- **Second review (2026-12-23), fixed:**
+  1. **The miss rule uses the zone edge the gauge shows.** Each reading's implied max is now the highest whole max at which it still reaches the rounded lower edge (`highestMaxReaching` in `zones.ts`). Before, at maxes such as 157, 177 and 197 in the 85% pushes, a rower shown "In zone" the whole time could be offered a lower max. A session now misses exactly when the push score says less than half its reading time reached the zone; a test checks every max from 140 to 215.
+  2. **A raise wins over a lowering.** `proposeMaxChange` gives the one suggestion after a hard session: a rate held above max shows max isn't too high.
+  3. **A raise needs two readings,** so one reading held until the next 5 s later isn't sustained.
+  4. **Lowering moves at most 20 bpm** (decision A, draft for the coach), matching the raise cap, so a strap reading low can't suggest a max of 118. A max far too high comes down in steps.
+  - The lowering's doc comment now says results must come from rows since max last changed or a lowering was declined; after a raise, an earlier pass would read as a miss. **For U19:** enforce that boundary when reading results from the database.
+  - **Checks:** typecheck and lint clean; Jest 562. Each fails a test when broken on purpose: the exact edge, one reading counting, no lowering floor, the lowering winning.
+  - **Not done:** sharing one pass between `scorePushes` and `judgeHardSession`, moving `heldReadings`, a shared test helper, testing `judgedPartOf` through `scorePushes`.
+
+- **Third review (2026-12-31), fixed:**
+  1. **Only rows coached by bpm suggest a new max.** `judgeHardSession` returns `notJudged` for an effort-coached plan, and `reviewHardSession` suggests nothing for one, so a rower on heart-rate medication (R30) never gets a suggestion.
+  2. **Each judged result records the max it was rowed at,** and the lowering ignores results from another max, so an accepted raise can't turn old passes into misses. **For U19:** still start `earlier` after the last declined suggestion; only the screen knows about those.
+  3. **A session that suggested a raise is never a miss.** `reviewHardSession` (replacing `proposeMaxChange`) judges the session itself, stores `heldAboveMax` for one with a raise, and that breaks the run of misses, so declining a raise doesn't lead to a lowering two rows later.
+  4. Tests: a two-zone check that the push score and the miss rule agree at every max from 140 to 215; a leftover rounding removed from a test helper; the implied max's doc corrected for pushes in different zones.
+  - **The strap feed's doc** (`HeartFeed` in `rowingSession.ts`) now says it returns null when no new reading has arrived, for the real strap code in U21.
+  - **Checks:** typecheck and lint clean; Jest 567; `src/domain/heart/` covered 98.7% of lines and 100% of branches. Each fails a test when broken on purpose: no coaching gate in judging, none in the review, counting results from any max, the score's edge test using `>`. Letting a raise session skip instead of break the run gives the same suggestions, because the last three are taken first.
+  - **Noted for the coach:** three sessions each 1 bpm short suggest a 1 bpm lowering; a minimum step would skip those.
+
+- **Fourth review (2026-12-31), fixed:**
+  1. **One rule resets a run of misses** (decision A). The history the lowering reads holds each session's result and a `reset` whenever max changes (an accepted suggestion or Settings) or a suggestion is closed without being accepted; only sessions after the last reset count. This replaces the "rowed at" tag and the "held above max" marker, and fixes a max that comes back (190 → 185 → 190) reviving old misses. **For U19:** add each session's result, and a reset at those three moments.
+  2. **One entry point for every row.** `reviewSession(plan, samples, history, max)` replaces `reviewHardSession`: any row coached by bpm can suggest a raise (R37), only rows with scored pushes are judged, rows coached by effort suggest nothing. `proposeRaise` and `proposeLowering` are no longer exported; their tests go through `reviewSession`.
+  3. **Strap glitches count as no reading** in judging and scoring as well as raises: below 30 bpm, or more than 20 above max (draft for the coach). The strap feed's doc says a reading without skin contact is null.
+  4. **A session that isn't judged suggests nothing,** so a sparse row can't repeat the last lowering. Two samples at one moment count once. `highestMaxReaching` refuses a 0% zone edge.
+  - **Checks:** typecheck and lint clean; Jest 567. Each fails a test when broken on purpose: ignoring resets, an unjudged session suggesting, no 30 bpm floor, no cap above max, keeping duplicates, no coaching check.
+
 ### M2d · U11 next session, long breaks and voyage progress (proposed 2026-12-21)
 
 **Goal:** given what the rower has rowed, decide what to row next on the 4x4 path, handle long breaks, track the ship on both paths, and end voyages (R5, R9, R12, R20–R22, R48, R49, R54, R56, R59, R60, R62).

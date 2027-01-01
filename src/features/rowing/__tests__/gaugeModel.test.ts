@@ -4,6 +4,7 @@ import { SLICE_PLAN } from '../../../content/slicePlan';
 import { BEGINNER_PROGRAM, BEGINNER_VOYAGE } from '../../../content/voyages/beginner';
 import { planEasyRow } from '../../../domain/program/planSession';
 import { planCasualRow } from '../../../domain/casual/planCasualRow';
+import { coachingModeFor } from '../../../domain/heart/coachingMode';
 import { ManualClock } from '../../../domain/session/clock';
 import { timedSegment } from '../../../domain/session/sessionBuilders';
 import { calledWorkAt, createSessionMachine } from '../../../domain/session/sessionMachine';
@@ -45,6 +46,24 @@ function gaugeAt(
 }
 
 describe('describeGauge', () => {
+  it('coaches a push by effort for a rower with no strap or with medication (AE7, AE13)', () => {
+    for (const inputs of [
+      { takesHeartRateMedication: false, hasStrap: false },
+      { takesHeartRateMedication: true, hasStrap: true },
+    ]) {
+      const coachingMode = coachingModeFor({
+        ...inputs,
+        maxHeartRate: { source: 'known', bpm: 184 },
+        row: { kind: 'casual' },
+      });
+      const body = gaugeAt(PUSH_2_AT_1_48_LEFT, { ...SLICE_PLAN, coachingMode })?.body;
+      expect(body).toEqual({
+        kind: 'effort',
+        guide: expect.objectContaining({ effort: '7–8', speech: 'Single words only' }),
+      });
+    }
+  });
+
   it('shows a push in effort mode as on board 3.6, leaving bpm out even with a strap', () => {
     expect(gaugeAt(PUSH_2_AT_1_48_LEFT)).toEqual({
       segmentType: 'push',

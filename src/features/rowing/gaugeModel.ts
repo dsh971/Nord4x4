@@ -11,7 +11,8 @@ import {
   type WorkSegmentType,
 } from '../../domain/session/sessionPlan';
 import type { BarKind, BarSegment } from '../../design/components/SegmentBars';
-import type { ZoneState } from '../../design/components/ZoneChip';
+import { zoneStateOf, type ZoneState } from '../../domain/heart/zoneState';
+import { bpmBandOf } from '../../domain/heart/zones';
 import { COOL_DOWN_LINE } from './copy';
 import { EFFORT_GUIDES, EFFORT_GUIDES_BY_LEVEL, type EffortGuide } from './effortGuide';
 
@@ -59,10 +60,6 @@ export type GaugeModel = {
   readonly sessionElapsedMs: number;
   readonly sessionLeftMs: number | null;
 };
-
-// "Build ▼" waits out the HR ramp: never in a push's first 90 s, or in pushes under 3 minutes (R50).
-const BUILD_AFTER_MS = 90_000;
-const BUILD_MIN_PUSH_MS = 180_000;
 
 // A push's or pickup's eyebrow also says which it is, e.g. "Push 2 of 3" or "Pickup 1 of 2".
 const EYEBROWS: Record<SegmentType, string> = {
@@ -193,41 +190,24 @@ function hasLongClock(timings: readonly SegmentTiming[]): boolean {
   return timings.some(({ startMs, endMs }) => endMs === null || endMs - startMs > 599_000);
 }
 
-/**
- * The bpm reading and its zone chip (R36, R50). Above the target band but short of ease-off, no chip
- * shows: the bpm and the target line already say it, and "In zone" would be untrue (decided 2026-11-05).
- */
+/** The bpm reading, its target band and its zone chip (R36, R50). */
 function describeHeart(
   timing: SegmentTiming,
   intoSegmentMs: number,
   heart: HeartInput,
 ): GaugeModel['body'] {
   const { segment, startMs, endMs } = timing;
-  const zone = segment.targetZone;
-  const target = zone
-    ? {
-        lowBpm: Math.round((heart.maxHeartRate * zone.lowPercentOfMax) / 100),
-        highBpm: Math.round((heart.maxHeartRate * zone.highPercentOfMax) / 100),
-      }
-    : null;
-  const canBuild =
-    segment.type === 'push' &&
-    endMs !== null &&
-    endMs - startMs >= BUILD_MIN_PUSH_MS &&
-    intoSegmentMs >= BUILD_AFTER_MS &&
-    !heart.isMaxEstimated;
-  const chip: ZoneState | null = heart.isGlowing
-    ? 'easeOff'
-    : segment.type === 'rest'
-      ? 'recovering'
-      : target === null || heart.bpm > target.highBpm
-        ? null
-        : heart.bpm < target.lowBpm
-          ? canBuild
-            ? 'build'
-            : null
-          : 'inZone';
-  return { kind: 'heart', bpm: heart.bpm, zone: chip, target };
+  const target = segment.targetZone ? bpmBandOf(segment.targetZone, heart.maxHeartRate) : null;
+  const zone = zoneStateOf({
+    segmentType: segment.type,
+    segmentMs: endMs === null ? null : endMs - startMs,
+    intoSegmentMs,
+    bpm: heart.bpm,
+    target,
+    isMaxEstimated: heart.isMaxEstimated,
+    isGlowing: heart.isGlowing,
+  });
+  return { kind: 'heart', bpm: heart.bpm, zone, target };
 }
 
 /** The progress strip's bars: every timed segment of the plan, pickups included (R31). */
